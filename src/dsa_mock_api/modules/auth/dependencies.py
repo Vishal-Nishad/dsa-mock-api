@@ -2,42 +2,73 @@
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import (
+    HTTPAuthorizationCredentials,
+    HTTPBearer,
+)
 from sqlalchemy.orm import Session
 
 from dsa_mock_api.core.dependencies import get_db
 from dsa_mock_api.core.security import decode_access_token
 from dsa_mock_api.database.models import AuthUser
-from dsa_mock_api.modules.auth.repository import get_user_by_id
+from dsa_mock_api.modules.auth import repository
 
 
-oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl="/api/v1/auth/login",
-    auto_error=False,
-)
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
-    token: Annotated[str | None, Depends(oauth2_scheme)],
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
     db: Annotated[Session, Depends(get_db)],
 ) -> AuthUser:
+
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
-    if not token:
+    if credentials is None:
         raise credentials_exception
 
-    user_id = decode_access_token(token)
+    user_id = decode_access_token(credentials.credentials)
 
     if user_id is None:
         raise credentials_exception
 
-    user = get_user_by_id(db, user_id)
+    user = repository.get_user_by_id(db, user_id)
 
     if user is None or not user.is_active:
         raise credentials_exception
 
     return user
+
+
+def require_permission(resource: str, action: str):
+    def permission_checker(
+        current_user: Annotated[
+            AuthUser,
+            Depends(get_current_user),
+        ],
+        db: Annotated[Session, Depends(get_db)],
+    ) -> AuthUser:
+
+        has_permission = repository.user_has_permission(
+            db=db,
+            user_id=current_user.id,
+            resource=resource,
+            action=action,
+        )
+
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to perform this action",
+            )
+
+        return current_user
+
+    return permission_checker

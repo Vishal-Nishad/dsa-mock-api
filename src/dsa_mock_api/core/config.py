@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
+    REFRESH_TOKEN_COOKIE_SECURE: bool = False # false for local development, True for production
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

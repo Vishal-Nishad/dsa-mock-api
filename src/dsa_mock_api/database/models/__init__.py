@@ -4,6 +4,7 @@ from dsa_mock_api.database.models.auth import (
     AuthGroup,
     AuthMembership,
     AuthPermission,
+    AuthRefreshToken,
     AuthUser,
 )
 from dsa_mock_api.database.models.attempt import Attempt
@@ -19,6 +20,7 @@ __all__ = [
     "AuthGroup",
     "AuthMembership",
     "AuthPermission",
+    "AuthRefreshToken",
     "AuthEvent",
     "Topic",
     "Question",
