@@ -1,0 +1,78 @@
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from dsa_mock_api.core.dependencies import get_db
+from dsa_mock_api.database.base import Base
+from dsa_mock_api.database.models import (
+    AuthGroup,
+    AuthPermission,
+    AuthMembership,
+)
+from dsa_mock_api.main import app
+
+
+@pytest.fixture()
+def db_session():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+
+    TestingSessionLocal = sessionmaker(
+        bind=engine,
+        autoflush=False,
+        autocommit=False,
+    )
+
+    Base.metadata.create_all(bind=engine)
+
+    db = TestingSessionLocal()
+
+    try:
+        user_group = AuthGroup(role="USER", description="User role")
+        admin_group = AuthGroup(role="ADMIN", description="Admin role")
+
+        db.add_all([user_group, admin_group])
+        db.flush()
+
+        permissions = [
+            (user_group, "questions", "read"),
+            (admin_group, "questions", "read"),
+            (admin_group, "questions", "create"),
+            (admin_group, "questions", "delete"),
+        ]
+
+        for group, resource, action in permissions:
+            db.add(
+                AuthPermission(
+                    group_id=group.id,
+                    resource=resource,
+                    action=action,
+                )
+            )
+
+        db.commit()
+        yield db
+
+    finally:
+        db.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+@pytest.fixture()
+def client(db_session):
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+    app.dependency_overrides.clear()

@@ -14,6 +14,9 @@ from dsa_mock_api.modules.auth.schemas import (
     RegisterRequest,
     TokenResponse,
 )
+from dsa_mock_api.modules.auth.token_service import (
+    create_refresh_token_record,
+)
 from dsa_mock_api.database.models import AuthUser
 
 
@@ -80,7 +83,7 @@ def register_user(
 def login_user(
     db: Session,
     data: LoginRequest,
-) -> TokenResponse:
+) -> tuple[TokenResponse, str]:
     email = str(data.email).strip().lower()
 
     user = repository.get_user_by_email(
@@ -109,8 +112,21 @@ def login_user(
             detail="Account is inactive",
         )
 
-    access_token = create_access_token(user.id)
+    try:
+        access_token = create_access_token(user.id)
 
-    return TokenResponse(
-        access_token=access_token,
-    )
+        refresh_token, _ = create_refresh_token_record(
+            db,
+            user_id=user.id,
+        )
+
+        db.commit()
+
+        return (
+            TokenResponse(access_token=access_token),
+            refresh_token,
+        )
+
+    except Exception:
+        db.rollback()
+        raise

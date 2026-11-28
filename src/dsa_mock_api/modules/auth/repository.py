@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from dsa_mock_api.database.models import (
     AuthGroup,
     AuthMembership,
+    AuthPermission,
     AuthUser,
 )
 
@@ -70,3 +71,27 @@ def add_user_to_group(
     db.flush()
 
     return membership
+
+
+def user_has_permission(
+    db: Session,
+    user_id: int,
+    resource: str,
+    action: str,
+) -> bool:
+    statement = (
+        select(AuthPermission.id)
+        .join(
+            AuthMembership,
+            AuthMembership.group_id == AuthPermission.group_id,
+        )
+        .where(
+            AuthMembership.user_id == user_id,
+            AuthPermission.resource == resource,
+            AuthPermission.action == action,
+        )
+        .limit(1)
+    )
+
+    return db.scalar(statement) is not None
+

@@ -27,6 +27,9 @@ ROLE_PERMISSIONS = {
         ("users", "read"),
         ("mocks", "read"),
         ("attempts", "read"),
+        ("mocks", "create"),
+        ("attempts", "create"),
+        ("progress", "read"),
     },
 }
 
