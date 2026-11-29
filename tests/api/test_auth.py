@@ -212,3 +212,41 @@ def test_logout_revokes_refresh_token(client):
     refresh_response = client.post("/api/v1/auth/refresh")
 
     assert refresh_response.status_code == 401
+
+def test_refresh_token_reuse_revokes_token_family(client):
+    register_user(client)
+
+    # Login: receive refresh token A
+    login_user(client)
+    old_token = client.cookies.get("refresh_token")
+
+    assert old_token
+
+    # Rotate A -> B
+    first_refresh = client.post("/api/v1/auth/refresh")
+    assert first_refresh.status_code == 200
+
+    new_token = client.cookies.get("refresh_token")
+
+    assert new_token
+    assert new_token != old_token
+
+    # Simulate reuse of revoked token A
+    client.cookies.set(
+        "refresh_token",
+        old_token,
+        path="/api/v1/auth",
+    )
+
+    reuse_response = client.post("/api/v1/auth/refresh")
+    assert reuse_response.status_code == 401
+
+    # B should now also be invalid because its family was revoked
+    client.cookies.set(
+        "refresh_token",
+        new_token,
+        path="/api/v1/auth",
+    )
+
+    second_refresh = client.post("/api/v1/auth/refresh")
+    assert second_refresh.status_code == 401
