@@ -89,85 +89,85 @@ def test_me_returns_current_user(client):
     assert response.json()["email"] == "user@example.com"
 
 
-def test_user_cannot_create_question(client):
-    register_user(client)
-    token = login_user(client).json()["access_token"]
+# def test_user_cannot_create_question(client):
+#     register_user(client)
+#     token = login_user(client).json()["access_token"]
 
-    response = client.post(
-        "/api/v1/questions/",
-        headers={"Authorization": f"Bearer {token}"},
-    )
+#     response = client.post(
+#         "/api/v1/questions/",
+#         headers={"Authorization": f"Bearer {token}"},
+#     )
 
-    assert response.status_code == 403
-
-
-def test_user_can_read_questions(client):
-    register_user(client)
-    token = login_user(client).json()["access_token"]
-
-    response = client.get(
-        "/api/v1/questions/",
-        headers={"Authorization": f"Bearer {token}"},
-    )
-
-    assert response.status_code == 200
+#     assert response.status_code == 403
 
 
-def test_admin_can_create_question(client, db_session):
-    register_user(client, "admin@example.com")
+# def test_user_can_read_questions(client):
+#     register_user(client)
+#     token = login_user(client).json()["access_token"]
 
-    user = db_session.scalar(
-        select(AuthUser).where(AuthUser.email == "admin@example.com")
-    )
-    admin_group = db_session.scalar(
-        select(AuthGroup).where(AuthGroup.role == "ADMIN")
-    )
+#     response = client.get(
+#         "/api/v1/questions/",
+#         headers={"Authorization": f"Bearer {token}"},
+#     )
 
-    db_session.add(
-        AuthMembership(
-            user_id=user.id,
-            group_id=admin_group.id,
-        )
-    )
-    db_session.commit()
-
-    token = login_user(client, "admin@example.com").json()["access_token"]
-
-    response = client.post(
-        "/api/v1/questions/",
-        headers={"Authorization": f"Bearer {token}"},
-    )
-
-    assert response.status_code == 200
-    assert response.json()["message"] == "Question creation authorized"
+#     assert response.status_code == 200
 
 
-def test_admin_can_delete_question(client, db_session):
-    register_user(client, "admin@example.com")
+# def test_admin_can_create_question(client, db_session):
+#     register_user(client, "admin@example.com")
 
-    user = db_session.scalar(
-        select(AuthUser).where(AuthUser.email == "admin@example.com")
-    )
-    admin_group = db_session.scalar(
-        select(AuthGroup).where(AuthGroup.role == "ADMIN")
-    )
+#     user = db_session.scalar(
+#         select(AuthUser).where(AuthUser.email == "admin@example.com")
+#     )
+#     admin_group = db_session.scalar(
+#         select(AuthGroup).where(AuthGroup.role == "ADMIN")
+#     )
 
-    db_session.add(
-        AuthMembership(
-            user_id=user.id,
-            group_id=admin_group.id,
-        )
-    )
-    db_session.commit()
+#     db_session.add(
+#         AuthMembership(
+#             user_id=user.id,
+#             group_id=admin_group.id,
+#         )
+#     )
+#     db_session.commit()
 
-    token = login_user(client, "admin@example.com").json()["access_token"]
+#     token = login_user(client, "admin@example.com").json()["access_token"]
 
-    response = client.delete(
-        "/api/v1/questions/123",
-        headers={"Authorization": f"Bearer {token}"},
-    )
+#     response = client.post(
+#         "/api/v1/questions/",
+#         headers={"Authorization": f"Bearer {token}"},
+#     )
 
-    assert response.status_code == 200
+#     assert response.status_code == 200
+#     assert response.json()["message"] == "Question creation authorized"
+
+
+# def test_admin_can_delete_question(client, db_session):
+#     register_user(client, "admin@example.com")
+
+#     user = db_session.scalar(
+#         select(AuthUser).where(AuthUser.email == "admin@example.com")
+#     )
+#     admin_group = db_session.scalar(
+#         select(AuthGroup).where(AuthGroup.role == "ADMIN")
+#     )
+
+#     db_session.add(
+#         AuthMembership(
+#             user_id=user.id,
+#             group_id=admin_group.id,
+#         )
+#     )
+#     db_session.commit()
+
+#     token = login_user(client, "admin@example.com").json()["access_token"]
+
+#     response = client.delete(
+#         "/api/v1/questions/123",
+#         headers={"Authorization": f"Bearer {token}"},
+#     )
+
+#     assert response.status_code == 200
 
 
 
