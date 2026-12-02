@@ -45,6 +45,7 @@ def db_session():
             (admin_group, "questions", "read"),
             (admin_group, "questions", "create"),
             (admin_group, "questions", "delete"),
+            (admin_group, "questions", "update"),
             (user_group, "topics", "read"),
             (admin_group, "topics", "read"),
             (admin_group, "topics", "create"),
