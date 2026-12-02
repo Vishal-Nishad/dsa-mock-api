@@ -1,4 +1,3 @@
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -30,13 +29,11 @@ def db_session():
     )
 
     Base.metadata.create_all(bind=engine)
-
     db = TestingSessionLocal()
 
     try:
         user_group = AuthGroup(role="USER", description="User role")
         admin_group = AuthGroup(role="ADMIN", description="Admin role")
-
         db.add_all([user_group, admin_group])
         db.flush()
 
@@ -51,6 +48,8 @@ def db_session():
             (admin_group, "topics", "create"),
             (admin_group, "topics", "update"),
             (admin_group, "topics", "delete"),
+            (user_group, "collections", "read"),
+            (admin_group, "collections", "read"),
         ]
 
         for group, resource, action in permissions:
@@ -64,7 +63,6 @@ def db_session():
 
         db.commit()
         yield db
-
     finally:
         db.close()
         Base.metadata.drop_all(bind=engine)
@@ -77,8 +75,6 @@ def client(db_session):
         yield db_session
 
     app.dependency_overrides[get_db] = override_get_db
-
     with TestClient(app) as test_client:
         yield test_client
-
     app.dependency_overrides.clear()
