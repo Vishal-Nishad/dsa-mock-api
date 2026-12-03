@@ -36,7 +36,6 @@ def db_session():
         admin_group = AuthGroup(role="ADMIN", description="Admin role")
         db.add_all([user_group, admin_group])
         db.flush()
-
         permissions = [
             (user_group, "questions", "read"),
             (admin_group, "questions", "read"),
@@ -55,7 +54,6 @@ def db_session():
             (admin_group, "attempts", "create"),
             (admin_group, "attempts", "read"),
         ]
-
         for group, resource, action in permissions:
             db.add(
                 AuthPermission(
@@ -64,7 +62,6 @@ def db_session():
                     action=action,
                 )
             )
-
         db.commit()
         yield db
     finally:
