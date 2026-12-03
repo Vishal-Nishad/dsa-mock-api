@@ -50,6 +50,10 @@ def db_session():
             (admin_group, "topics", "delete"),
             (user_group, "collections", "read"),
             (admin_group, "collections", "read"),
+            (user_group, "attempts", "create"),
+            (user_group, "attempts", "read"),
+            (admin_group, "attempts", "create"),
+            (admin_group, "attempts", "read"),
         ]
 
         for group, resource, action in permissions:
