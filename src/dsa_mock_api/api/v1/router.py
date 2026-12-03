@@ -5,6 +5,7 @@ from dsa_mock_api.modules.auth.router import router as auth_router
 from dsa_mock_api.modules.collections.router import router as collections_router
 from dsa_mock_api.modules.questions.router import router as questions_router
 from dsa_mock_api.modules.topics.router import router as topics_router
+from dsa_mock_api.modules.attempts.router import router as attempts_router
 
 
 api_router = APIRouter()
@@ -14,3 +15,4 @@ api_router.include_router(auth_router)
 api_router.include_router(questions_router)
 api_router.include_router(topics_router)
 api_router.include_router(collections_router)
+api_router.include_router(attempts_router)
