@@ -9,7 +9,6 @@ from dsa_mock_api.database.base import Base
 from dsa_mock_api.database.models import (
     AuthGroup,
     AuthPermission,
-    AuthMembership,
 )
 from dsa_mock_api.main import app
 
@@ -36,6 +35,7 @@ def db_session():
         admin_group = AuthGroup(role="ADMIN", description="Admin role")
         db.add_all([user_group, admin_group])
         db.flush()
+
         permissions = [
             (user_group, "questions", "read"),
             (admin_group, "questions", "read"),
@@ -53,7 +53,12 @@ def db_session():
             (user_group, "attempts", "read"),
             (admin_group, "attempts", "create"),
             (admin_group, "attempts", "read"),
+            (user_group, "mocks", "create"),
+            (user_group, "mocks", "read"),
+            (admin_group, "mocks", "create"),
+            (admin_group, "mocks", "read"),
         ]
+
         for group, resource, action in permissions:
             db.add(
                 AuthPermission(
@@ -62,8 +67,10 @@ def db_session():
                     action=action,
                 )
             )
+
         db.commit()
         yield db
+
     finally:
         db.close()
         Base.metadata.drop_all(bind=engine)
