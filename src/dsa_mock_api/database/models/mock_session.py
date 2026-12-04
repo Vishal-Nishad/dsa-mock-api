@@ -1,4 +1,3 @@
-
 from datetime import datetime
 
 from sqlalchemy import (
@@ -6,7 +5,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Integer,
-    String,
+    JSON,
     UniqueConstraint,
     func,
 )
@@ -14,7 +13,6 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dsa_mock_api.common.enums import CollectionType, MockSessionStatus
 from dsa_mock_api.database.base import Base
-# from dsa_mock_api.database.models.auth import AuthUser
 
 
 class MockSession(Base):
@@ -36,6 +34,13 @@ class MockSession(Base):
     total_questions: Mapped[int] = mapped_column(
         Integer,
         nullable=False,
+    )
+
+    # Snapshot of the topic filter used when this mock was generated.
+    # NULL is retained only for mock sessions created before this field existed.
+    selected_topic_ids: Mapped[list[int] | None] = mapped_column(
+        JSON,
+        nullable=True,
     )
 
     status: Mapped[MockSessionStatus] = mapped_column(
