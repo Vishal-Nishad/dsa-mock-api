@@ -7,6 +7,7 @@ from dsa_mock_api.modules.questions.router import router as questions_router
 from dsa_mock_api.modules.topics.router import router as topics_router
 from dsa_mock_api.modules.attempts.router import router as attempts_router
 from dsa_mock_api.modules.mocks.router import router as mocks_router
+from dsa_mock_api.modules.progress.router import router as progress_router
 
 
 api_router = APIRouter()
@@ -18,3 +19,4 @@ api_router.include_router(topics_router)
 api_router.include_router(collections_router)
 api_router.include_router(attempts_router)
 api_router.include_router(mocks_router)
+api_router.include_router(progress_router)
