@@ -57,6 +57,8 @@ def db_session():
             (user_group, "mocks", "read"),
             (admin_group, "mocks", "create"),
             (admin_group, "mocks", "read"),
+            (user_group, "progress", "read"),
+            (admin_group, "progress", "read"),
         ]
 
         for group, resource, action in permissions:
