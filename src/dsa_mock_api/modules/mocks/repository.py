@@ -179,7 +179,9 @@ def get_user_mock_session(
         .options(
             selectinload(MockSession.session_questions)
             .selectinload(SessionQuestion.question)
-            .selectinload(Question.topic)
+            .selectinload(Question.topic),
+            selectinload(MockSession.session_questions)
+            .selectinload(SessionQuestion.attempts),
         )
         .where(
             MockSession.id == session_id,
@@ -187,6 +189,57 @@ def get_user_mock_session(
         )
     )
     return db.scalar(statement)
+
+
+
+def lock_user_mock_session(
+    db: Session,
+    *,
+    user_id: int,
+    session_id: int,
+) -> MockSession | None:
+    statement = (
+        select(MockSession)
+        .where(
+            MockSession.id == session_id,
+            MockSession.user_id == user_id,
+        )
+        .with_for_update()
+    )
+    return db.scalar(statement)
+
+
+def get_session_question(
+    db: Session,
+    *,
+    session_id: int,
+    session_question_id: int,
+) -> SessionQuestion | None:
+    statement = select(SessionQuestion).where(
+        SessionQuestion.id == session_question_id,
+        SessionQuestion.session_id == session_id,
+    )
+    return db.scalar(statement)
+
+
+
+def get_session_question_attempt(
+    db: Session,
+    session_question_id: int,
+) -> Attempt | None:
+    statement = select(Attempt).where(
+        Attempt.session_question_id == session_question_id
+    )
+    return db.scalar(statement)
+
+
+def count_submitted_questions(db: Session, session_id: int) -> int:
+    statement = (
+        select(func.count(Attempt.id))
+        .join(Attempt.session_question)
+        .where(SessionQuestion.session_id == session_id)
+    )
+    return int(db.scalar(statement) or 0)
 
 
 def list_user_mock_sessions(
