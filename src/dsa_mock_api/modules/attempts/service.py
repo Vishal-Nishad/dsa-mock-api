@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from dsa_mock_api.common.enums import AttemptStatus, MockSessionStatus
@@ -19,20 +20,31 @@ def create_attempt(db: Session, user_id: int, data: AttemptCreate):
             db, data.session_question_id
         )
         # Conceal another user's session-question identifiers.
-        if (
-            session_question is None
-            or session_question.session.user_id != user_id
-        ):
+        if session_question is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Session question not found",
             )
+
+        # Serialize session-linked writes with completion by locking the parent
+        # session row. PostgreSQL enforces this lock; SQLite ignores FOR UPDATE.
+        mock_session = repository.lock_user_mock_session(
+            db,
+            user_id=user_id,
+            session_id=session_question.session_id,
+        )
+        if mock_session is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Session question not found",
+            )
+
         if session_question.question_id != data.question_id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Question does not match the selected session question",
             )
-        if session_question.session.status != MockSessionStatus.IN_PROGRESS:
+        if mock_session.status != MockSessionStatus.IN_PROGRESS:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Attempts can only be added to an in-progress mock session",
@@ -52,6 +64,14 @@ def create_attempt(db: Session, user_id: int, data: AttemptCreate):
         return repository.get_user_attempt(
             db, user_id=user_id, attempt_id=attempt.id
         )
+    except IntegrityError as exc:
+        db.rollback()
+        if data.session_question_id is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This mock question has already been submitted",
+            ) from exc
+        raise
     except Exception:
         db.rollback()
         raise
