@@ -2,7 +2,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from dsa_mock_api.common.enums import AttemptStatus
-from dsa_mock_api.database.models import Attempt, Question, SessionQuestion, Topic
+
+from dsa_mock_api.database.models import (
+    Attempt,
+    MockSession,
+    Question,
+    SessionQuestion,
+    Topic,
+)
 
 
 def get_active_question(db: Session, question_id: int) -> Question | None:
@@ -26,6 +33,24 @@ def get_session_question(
         select(SessionQuestion)
         .options(selectinload(SessionQuestion.session))
         .where(SessionQuestion.id == session_question_id)
+    )
+    return db.scalar(statement)
+
+
+
+def lock_user_mock_session(
+    db: Session,
+    *,
+    user_id: int,
+    session_id: int,
+) -> MockSession | None:
+    statement = (
+        select(MockSession)
+        .where(
+            MockSession.id == session_id,
+            MockSession.user_id == user_id,
+        )
+        .with_for_update()
     )
     return db.scalar(statement)
 
