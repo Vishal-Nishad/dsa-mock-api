@@ -7,6 +7,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -20,6 +21,13 @@ from dsa_mock_api.database.base import Base
 
 class Attempt(Base):
     __tablename__ = "attempts"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "session_question_id",
+            name="uq_attempts_session_question_id",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
