@@ -1,7 +1,15 @@
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PositiveInt,
+    field_validator,
+    model_validator,
+)
 
 from dsa_mock_api.common.enums import (
+    AttemptStatus,
     CollectionType,
     Difficulty,
     MockSessionStatus,
@@ -72,3 +80,53 @@ class MockSessionListResponse(BaseModel):
     items: list[MockSessionSummary]
     offset: int
     limit: int
+
+
+class MockAnswerSubmit(BaseModel):
+    status: AttemptStatus
+    time_taken_seconds: int | None = Field(default=None, ge=0)
+    notes: str | None = Field(default=None, max_length=5000)
+
+    @field_validator("notes")
+    @classmethod
+    def normalize_notes(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+
+class MockAttemptResult(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    status: AttemptStatus
+    time_taken_seconds: int | None
+    notes: str | None
+    attempted_at: datetime
+
+
+class MockSessionResultQuestion(BaseModel):
+    session_question_id: int
+    question_id: int
+    position: int
+    question: MockQuestionResponse
+    attempt: MockAttemptResult | None
+
+
+class MockSessionResultResponse(BaseModel):
+    id: int
+    collection: CollectionType
+    status: MockSessionStatus
+    total_questions: int
+    submitted_questions: int
+    remaining_questions: int
+    solved_count: int
+    partially_solved_count: int
+    not_solved_count: int
+    skipped_count: int
+    score_percentage: float
+    total_time_taken_seconds: int
+    started_at: datetime
+    completed_at: datetime | None
+    questions: list[MockSessionResultQuestion]
