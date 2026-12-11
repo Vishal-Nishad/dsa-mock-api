@@ -1,11 +1,25 @@
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from dsa_mock_api.api.v1.router import api_router
+
 
 app = FastAPI(
     title="DSA Mock API",
     description="Personal DSA Mock Interview Platform",
     version="1.0.0",
+)
+
+# Allow requests from the React frontend.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 app.include_router(
