@@ -778,3 +778,35 @@ No license has been specified in this repository yet. Unless a license is added,
 **Built to make DSA preparation more structured, measurable, and consistent.**
 
 </div>
+
+## Code execution (Judge0 CE)
+
+The submission API uses a Judge0 CE-compatible HTTP endpoint. The application does not
+execute untrusted source code inside FastAPI. Configure these environment variables
+before enabling Run/Submit:
+
+- `JUDGE0_BASE_URL`: Judge0 API base URL, for example `http://localhost:2358`.
+- `JUDGE0_AUTH_TOKEN` / `JUDGE0_AUTH_USER`: optional credentials if required by the instance.
+- `JUDGE0_REQUEST_TIMEOUT_SECONDS`: HTTP request timeout (default 20 seconds).
+- `JUDGE0_CPU_TIME_LIMIT_SECONDS`: per-test-case CPU limit (default 2 seconds).
+- `JUDGE0_MEMORY_LIMIT_KB`: per-test-case memory limit (default 262144 KB).
+
+Supported language IDs target the standard Judge0 CE language catalog: Python 3 (71),
+JavaScript/Node.js (63), Java (62), and C++ (54). Confirm these IDs against the
+deployed Judge0 instance before using it.
+
+### Submission endpoints
+
+- `POST /api/v1/submissions/run`: executes only public sample cases; does not persist an
+  attempt or mark a question solved.
+- `POST /api/v1/submissions/submit`: executes the complete test suite, stores source
+  code and verdict, and updates question progress from the actual verdict.
+- `GET /api/v1/submissions?question_id=...`: lists the authenticated user's submissions.
+- `GET /api/v1/submissions/{submission_id}`: retrieves one of the authenticated user's
+  submissions.
+- `PUT /api/v1/questions/{question_id}/test-cases`: admin-only atomic replacement of
+  the question's public and hidden test cases.
+- `GET /api/v1/questions/{question_id}/test-cases`: admin-only test-case listing.
+
+Only sample test cases are included in question responses. Hidden test inputs and expected
+outputs are never returned by the public question or submission APIs.
