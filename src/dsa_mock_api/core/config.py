@@ -5,16 +5,20 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     APP_NAME: str = "DSA Mock API"
-
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/dsa_mock"
-
-    JWT_SECRET_KEY: str 
+    JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"
-
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    REFRESH_TOKEN_COOKIE_SECURE: bool = False
 
-    REFRESH_TOKEN_COOKIE_SECURE: bool = False # false for local development, True for production
+    GEMINI_API_KEY: str | None = None
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+
+    ONLINECOMPILER_API_KEY: str | None = None
+    ONLINECOMPILER_REQUEST_TIMEOUT_SECONDS: float = 65.0
+    ONLINECOMPILER_TIME_LIMIT_SECONDS: float = 2.0
+    ONLINECOMPILER_MAX_TESTS_PER_REQUEST: int = 32
 
     model_config = SettingsConfigDict(
         env_file=".env",
