@@ -8,7 +8,7 @@ from dsa_mock_api.database.models import Question, Topic
 def get_question_by_id(db: Session, question_id: int) -> Question | None:
     statement = (
         select(Question)
-        .options(selectinload(Question.topic))
+        .options(selectinload(Question.topic), selectinload(Question.test_cases))
         .where(Question.id == question_id)
     )
     return db.scalar(statement)
@@ -38,7 +38,7 @@ def list_active_questions(
     statement = (
         select(Question)
         .join(Question.topic)
-        .options(selectinload(Question.topic))
+        .options(selectinload(Question.topic), selectinload(Question.test_cases))
         .where(
             Question.is_active.is_(True),
             Topic.is_active.is_(True),
@@ -66,7 +66,7 @@ def get_active_question(db: Session, question_id: int) -> Question | None:
     statement = (
         select(Question)
         .join(Question.topic)
-        .options(selectinload(Question.topic))
+        .options(selectinload(Question.topic), selectinload(Question.test_cases))
         .where(
             Question.id == question_id,
             Question.is_active.is_(True),
