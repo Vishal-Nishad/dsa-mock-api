@@ -9,11 +9,51 @@ from pydantic import (
 )
 
 from dsa_mock_api.common.enums import Difficulty
+from dsa_mock_api.modules.test_cases.schemas import PublicTestCaseResponse
+
+SUPPORTED_STARTER_CODE_LANGUAGES = {"python", "javascript", "java", "cpp"}
+
+
+def validate_starter_code(value: dict[str, str] | None) -> dict[str, str] | None:
+    if value is None:
+        return None
+
+    unsupported = set(value) - SUPPORTED_STARTER_CODE_LANGUAGES
+    if unsupported:
+        raise ValueError(
+            "Unsupported starter-code language(s): " + ", ".join(sorted(unsupported))
+        )
+
+    for language, code in value.items():
+        if not isinstance(code, str):
+            raise ValueError(f"Starter code for {language} must be a string")
+        if len(code) > 50000:
+            raise ValueError(f"Starter code for {language} exceeds 50000 characters")
+
+    return value
+
+
+class QuestionImportRequest(BaseModel):
+    problem_url: str = Field(min_length=1, max_length=500)
+    topic_id: int = Field(gt=0)
+    leetcode_id: int | None = Field(default=None, gt=0)
+    is_blind_75: bool = False
+    is_top_150: bool = False
+
+    @field_validator("problem_url")
+    @classmethod
+    def normalize_problem_url(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("problem_url cannot be empty")
+        return value
 
 
 class QuestionCreate(BaseModel):
     title: str = Field(min_length=1, max_length=255)
     description: str = Field(min_length=1, max_length=20000)
+    constraints: str | None = Field(default=None, max_length=10000)
+    starter_code: dict[str, str] | None = None
     leetcode_id: int | None = Field(default=None, gt=0)
     difficulty: Difficulty
     topic_id: int = Field(gt=0)
@@ -29,6 +69,21 @@ class QuestionCreate(BaseModel):
             raise ValueError("This field cannot be empty")
         return value
 
+    @field_validator("starter_code")
+    @classmethod
+    def validate_starter_code_languages(
+        cls, value: dict[str, str] | None
+    ) -> dict[str, str] | None:
+        return validate_starter_code(value)
+
+    @field_validator("constraints")
+    @classmethod
+    def normalize_constraints(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
     @field_validator("problem_url")
     @classmethod
     def normalize_problem_url(cls, value: str | None) -> str | None:
@@ -41,6 +96,8 @@ class QuestionCreate(BaseModel):
 class QuestionUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None, min_length=1, max_length=20000)
+    constraints: str | None = Field(default=None, max_length=10000)
+    starter_code: dict[str, str] | None = None
     leetcode_id: int | None = Field(default=None, gt=0)
     difficulty: Difficulty | None = None
     topic_id: int | None = Field(default=None, gt=0)
@@ -78,6 +135,21 @@ class QuestionUpdate(BaseModel):
             raise ValueError("This field cannot be empty")
         return value
 
+    @field_validator("starter_code")
+    @classmethod
+    def validate_starter_code_languages(
+        cls, value: dict[str, str] | None
+    ) -> dict[str, str] | None:
+        return validate_starter_code(value)
+
+    @field_validator("constraints")
+    @classmethod
+    def normalize_constraints(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
     @field_validator("problem_url")
     @classmethod
     def normalize_problem_url(cls, value: str | None) -> str | None:
@@ -100,6 +172,8 @@ class QuestionResponse(BaseModel):
     id: int
     title: str
     description: str
+    constraints: str | None
+    starter_code: dict[str, str] | None
     leetcode_id: int | None
     difficulty: Difficulty
     topic_id: int
@@ -110,3 +184,4 @@ class QuestionResponse(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+    sample_test_cases: list[PublicTestCaseResponse] = Field(default_factory=list)
