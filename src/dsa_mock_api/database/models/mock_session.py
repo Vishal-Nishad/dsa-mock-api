@@ -127,3 +127,7 @@ class SessionQuestion(Base):
     attempts: Mapped[list["Attempt"]] = relationship(
         back_populates="session_question",
     )
+
+    submissions: Mapped[list["Submission"]] = relationship(
+        back_populates="session_question",
+    )
