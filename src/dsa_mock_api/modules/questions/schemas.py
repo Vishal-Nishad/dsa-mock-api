@@ -37,6 +37,7 @@ class QuestionImportRequest(BaseModel):
     problem_url: str = Field(min_length=1, max_length=500)
     topic_id: int = Field(gt=0)
     leetcode_id: int | None = Field(default=None, gt=0)
+    difficulty: Difficulty
     is_blind_75: bool = False
     is_top_150: bool = False
 
@@ -184,4 +185,5 @@ class QuestionResponse(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+    details_imported_at: datetime | None = None
     sample_test_cases: list[PublicTestCaseResponse] = Field(default_factory=list)

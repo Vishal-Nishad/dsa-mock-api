@@ -7,7 +7,6 @@ from dsa_mock_api.common.enums import CollectionType, Difficulty
 from dsa_mock_api.core.dependencies import get_db
 from dsa_mock_api.modules.auth.dependencies import require_permission
 from dsa_mock_api.modules.questions import service
-from dsa_mock_api.modules.questions.importer import create_question_from_url
 from dsa_mock_api.modules.questions.importer import (
     create_question_from_url,
     import_question_details,
@@ -18,7 +17,6 @@ from dsa_mock_api.modules.questions.repository import (
 )
 from dsa_mock_api.modules.questions.schemas import (
     QuestionCreate,
-    QuestionImportRequest,
     QuestionImportRequest,
     QuestionResponse,
     QuestionUpdate,
@@ -53,6 +51,7 @@ def import_question_from_url_endpoint(
             problem_url=data.problem_url,
             topic_id=data.topic_id,
             leetcode_id=data.leetcode_id,
+            difficulty_fallback=data.difficulty,
             is_blind_75=data.is_blind_75,
             is_top_150=data.is_top_150,
         )
