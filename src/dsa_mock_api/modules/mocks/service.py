@@ -25,7 +25,7 @@ def create_mock(db: Session, user_id: int, data: MockCreate):
             invalid_topic_ids = requested_topic_ids - set(eligible_topic_ids)
             if invalid_topic_ids:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail={
                         "message": (
                             "Every selected topic must be active and contain "
@@ -38,7 +38,7 @@ def create_mock(db: Session, user_id: int, data: MockCreate):
 
         if not selected_topic_ids:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="No eligible active topics exist for this collection",
             )
 
@@ -49,7 +49,7 @@ def create_mock(db: Session, user_id: int, data: MockCreate):
         )
         if available_count < data.question_count:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=(
                     f"Requested {data.question_count} questions, but only "
                     f"{available_count} eligible questions are available "
