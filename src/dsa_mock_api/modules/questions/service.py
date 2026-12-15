@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -5,6 +7,7 @@ from sqlalchemy.orm import Session
 from dsa_mock_api.common.enums import CollectionType, Difficulty
 from dsa_mock_api.database.models import Question, Topic
 from dsa_mock_api.modules.questions import repository
+from dsa_mock_api.modules.questions.importer import import_question_details
 from dsa_mock_api.modules.questions.schemas import QuestionCreate, QuestionUpdate
 
 
@@ -86,6 +89,25 @@ def get_question(db: Session, question_id: int) -> Question:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Question not found",
         )
+
+    # Lazily enrich legacy/incomplete questions on first open.
+    # Successful imports are cached, even when no public examples exist
+    if question.problem_url and question.details_imported_at is None:
+        try:
+            import_question_details(db, question)
+            db.commit()
+        except Exception:
+            db.rollback()
+            logging.getLogger(__name__).exception(
+                "Automatic question enrichment failed for question_id=%s",
+                question_id,
+            )
+        question = repository.get_active_question(db, question_id)
+        if question is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Question not found",
+            )
     return question
 
 
