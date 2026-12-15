@@ -810,3 +810,15 @@ deployed Judge0 instance before using it.
 
 Only sample test cases are included in question responses. Hidden test inputs and expected
 outputs are never returned by the public question or submission APIs.
+
+## Import questions from a public problem URL
+
+1. Register and log in with the account that should administer the question library.
+2. Seed role permissions once: `python -m dsa_mock_api.scripts.seed_permissions`.
+3. Grant the existing account the admin role: `python -m dsa_mock_api.scripts.make_admin your-email@example.com`.
+4. Configure `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite` in the backend `.env` file. Keep the key server-side; never put it in the frontend.
+5. Open **Questions → Import from URL**, provide the public problem URL, topic, and fallback difficulty, then import.
+
+The importer saves the extracted statement and publicly displayed examples in PostgreSQL. It does not generate hidden tests. Difficulty returned by the source takes precedence; the selected difficulty is used only when the source does not provide a recognized value. Review mathematical constraints after import because source-page formatting can be lossy.
+
+The import API is `POST /api/v1/questions/import` and requires `questions:create` permission. The question's sample cases are returned by the normal question-detail API and are used by the coding workspace.
