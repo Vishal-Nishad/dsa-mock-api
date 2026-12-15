@@ -88,3 +88,14 @@ def client(db_session):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def prevent_live_gemini_calls_in_tests(monkeypatch):
+    from fastapi import HTTPException
+    from dsa_mock_api.modules.questions import importer
+
+    def no_live_gemini(_url):
+        raise HTTPException(status_code=503, detail="Gemini disabled in tests")
+
+    monkeypatch.setattr(importer, "retrieve_question_details", no_live_gemini)
