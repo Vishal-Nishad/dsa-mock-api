@@ -2,6 +2,7 @@
 
 Required environment variable:
     TEST_DATABASE_URL=postgresql+psycopg://...@localhost:5433/dsa_mock_test
+    $env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5433/dsa_mock_test"
 
 This script refuses to run unless the URL and server both identify dsa_mock_test.
 It does not change .env or the SQLite test configuration.
