@@ -70,6 +70,67 @@ def admin_token(client, db_session, email="question-admin@example.com"):
     return token
 
 
+
+def test_admin_can_import_question_from_url(client, db_session, monkeypatch):
+    from dsa_mock_api.modules.questions import importer
+
+    topic = create_topic(db_session)
+    token = admin_token(client, db_session, "question-import-admin@example.com")
+
+    monkeypatch.setattr(
+        importer,
+        "retrieve_question_details",
+        lambda _url: importer.ImportedQuestion(
+            title="Two Sum",
+            description="Given nums and target, return the indices.",
+            constraints=["2 <= nums.length <= 10^4"],
+            difficulty="EASY",
+            examples=[
+                importer.ImportedExample(
+                    input="nums = [2,7,11,15], target = 9",
+                    output="[0,1]",
+                    explanation="2 + 7 = 9",
+                )
+            ],
+        ),
+    )
+
+    response = client.post(
+        "/api/v1/questions/import",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "problem_url": "https://leetcode.com/problems/two-sum/description/",
+            "topic_id": topic.id,
+            "leetcode_id": 1,
+            "difficulty": "MEDIUM",
+            "is_blind_75": True,
+            "is_top_150": True,
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["title"] == "Two Sum"
+    assert body["difficulty"] == "EASY"  # Source difficulty takes precedence.
+    assert body["problem_url"] == "https://leetcode.com/problems/two-sum/"
+    assert len(body["sample_test_cases"]) == 1
+    assert body["sample_test_cases"][0]["expected_output"] == "[0,1]"
+
+
+def test_import_requires_question_create_permission(client, db_session):
+    topic = create_topic(db_session)
+    token = register_and_login(client, "question-import-user@example.com")
+    response = client.post(
+        "/api/v1/questions/import",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "problem_url": "https://leetcode.com/problems/two-sum/",
+            "topic_id": topic.id,
+            "difficulty": "EASY",
+        },
+    )
+    assert response.status_code == 403
+
 def test_user_can_list_questions(client, db_session):
     topic = create_topic(db_session)
     db_session.add(Question(**question_payload(topic.id)))
@@ -247,3 +308,45 @@ def test_blank_question_title_is_rejected(client, db_session):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 422
+
+
+def test_opening_question_automatically_imports_details_once(
+    client, db_session, monkeypatch
+):
+    from dsa_mock_api.modules.questions import importer
+
+    topic = create_topic(db_session)
+    question = Question(**question_payload(topic.id))
+    db_session.add(question)
+    db_session.commit()
+    db_session.refresh(question)
+
+    token = register_and_login(client, "question-auto-import@example.com")
+    calls = []
+
+    def fake_retrieve(url):
+        calls.append(url)
+        return importer.ImportedQuestion(
+            title="Trapping Rain Water",
+            description="Given n non-negative integers representing an elevation map, compute trapped rainwater.",
+            constraints=["1 <= height.length <= 2 * 10^4"],
+            difficulty="HARD",
+            examples=[
+                importer.ImportedExample(
+                    input="height = [0,1,0,2,1,0,1,3,2,1,2,1]",
+                    output="6",
+                )
+            ],
+        )
+
+    monkeypatch.setattr(importer, "retrieve_question_details", fake_retrieve)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    first = client.get(f"/api/v1/questions/{question.id}", headers=headers)
+    second = client.get(f"/api/v1/questions/{question.id}", headers=headers)
+
+    assert first.status_code == 200, first.text
+    assert first.json()["description"].startswith("Given n non-negative")
+    assert len(first.json()["sample_test_cases"]) == 1
+    assert second.status_code == 200
+    assert len(calls) == 1
