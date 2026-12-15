@@ -43,6 +43,7 @@ class JudgedTest:
 
 @dataclass
 class TestSuiteResult:
+    __test__ = False  # Prevent pytest from treating this result dataclass as a test class.
     status: SubmissionStatus
     passed: int
     total: int
@@ -83,12 +84,12 @@ def execute_test_cases(
         )
     if not cases:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="No test cases are configured for this question.",
         )
     if len(cases) > settings.ONLINECOMPILER_MAX_TESTS_PER_REQUEST:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"This question has {len(cases)} test cases, exceeding the configured per-request limit of {settings.ONLINECOMPILER_MAX_TESTS_PER_REQUEST}.",
         )
 
