@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, JSON, String, Text, func
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, JSON, String, Text, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dsa_mock_api.common.enums import Difficulty
@@ -19,6 +19,10 @@ class Question(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     constraints: Mapped[str | None] = mapped_column(Text, nullable=True)
     starter_code: Mapped[dict[str, str] | None] = mapped_column(JSON, nullable=True)
+    # LeetCode-style method signature ({"method", "params", "returns"}), taken
+    # from the source's Python solution. When set, Run/Submit wrap the user's
+    # `class Solution` in a driver (modules/submissions/harness.py).
+    code_signature: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     leetcode_id: Mapped[int | None] = mapped_column(unique=True, nullable=True)
     difficulty: Mapped[Difficulty] = mapped_column(
         Enum(Difficulty, native_enum=False, create_constraint=True), nullable=False
@@ -29,6 +33,9 @@ class Question(Base):
     problem_url: Mapped[str | None] = mapped_column(String(500))
     is_blind_75: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_top_150: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_neetcode_150: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

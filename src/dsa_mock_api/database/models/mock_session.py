@@ -6,12 +6,19 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     JSON,
+    String,
     UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from dsa_mock_api.common.enums import CollectionType, MockSessionStatus
+from dsa_mock_api.common.enums import (
+    AttemptStatus,
+    CoachPickSlot,
+    CollectionType,
+    MockSessionKind,
+    MockSessionStatus,
+)
 from dsa_mock_api.database.base import Base
 
 
@@ -48,6 +55,21 @@ class MockSession(Base):
         default=MockSessionStatus.IN_PROGRESS,
         nullable=False,
     )
+
+    kind: Mapped[MockSessionKind] = mapped_column(
+        Enum(
+            MockSessionKind,
+            native_enum=False,
+            create_constraint=True,
+            name="mocksessionkind",
+        ),
+        default=MockSessionKind.NORMAL,
+        server_default=MockSessionKind.NORMAL.value,
+        nullable=False,
+    )
+
+    # AI session only: the end-of-session debrief, written once.
+    debrief: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -110,6 +132,18 @@ class SessionQuestion(Base):
         nullable=False,
     )
 
+    # AI session only: why this question was picked.
+    pick_slot: Mapped[CoachPickSlot | None] = mapped_column(
+        Enum(
+            CoachPickSlot,
+            native_enum=False,
+            create_constraint=True,
+            name="coachpickslot",
+        ),
+        nullable=True,
+    )
+    pick_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -131,3 +165,18 @@ class SessionQuestion(Base):
     submissions: Mapped[list["Submission"]] = relationship(
         back_populates="session_question",
     )
+
+    hints: Mapped[list["CoachHint"]] = relationship(
+        back_populates="session_question",
+        cascade="all, delete-orphan",
+        order_by="CoachHint.level",
+    )
+
+    @property
+    def hints_used(self) -> int:
+        return len(self.hints)
+
+    @property
+    def attempt_status(self) -> AttemptStatus | None:
+        """Outcome recorded for this question (one attempt at most), or None."""
+        return self.attempts[0].status if self.attempts else None

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, Integer, JSON, String, Text, func
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, Integer, JSON, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dsa_mock_api.common.enums import ProgrammingLanguage, SubmissionStatus
@@ -34,7 +34,6 @@ class Submission(Base):
         default=SubmissionStatus.PENDING,
         nullable=False,
     )
-    judge_token: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     execution_time_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     memory_kb: Mapped[int | None] = mapped_column(Integer, nullable=True)
     passed_test_cases: Mapped[int | None] = mapped_column(Integer, nullable=True)

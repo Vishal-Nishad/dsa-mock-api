@@ -95,3 +95,26 @@ def user_has_permission(
 
     return db.scalar(statement) is not None
 
+
+
+def get_user_roles_and_permissions(
+    db: Session,
+    user_id: int,
+) -> tuple[list[str], list[str]]:
+    roles = db.scalars(
+        select(AuthGroup.role)
+        .join(AuthMembership, AuthMembership.group_id == AuthGroup.id)
+        .where(AuthMembership.user_id == user_id)
+        .order_by(AuthGroup.role)
+    ).all()
+    permission_rows = db.execute(
+        select(AuthPermission.resource, AuthPermission.action)
+        .join(
+            AuthMembership,
+            AuthMembership.group_id == AuthPermission.group_id,
+        )
+        .where(AuthMembership.user_id == user_id)
+        .distinct()
+    ).all()
+    permissions = sorted(f"{resource}:{action}" for resource, action in permission_rows)
+    return list(roles), permissions

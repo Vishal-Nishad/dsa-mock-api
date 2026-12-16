@@ -6,8 +6,10 @@ from sqlalchemy.orm import Session
 
 from dsa_mock_api.core.dependencies import get_db
 from dsa_mock_api.database.models import AuthUser
+from dsa_mock_api.modules.auth import repository as auth_repository
 from dsa_mock_api.modules.auth.dependencies import get_current_user
 from dsa_mock_api.modules.auth.schemas import (
+    CurrentUserResponse,
     LoginRequest,
     RegisterRequest,
     TokenResponse,
@@ -93,15 +95,25 @@ def refresh(
 
 @router.get(
     "/me",
-    response_model=UserResponse,
+    response_model=CurrentUserResponse,
 )
 def get_me(
     current_user: Annotated[
         AuthUser,
         Depends(get_current_user),
     ],
+    db: Annotated[Session, Depends(get_db)],
 ):
-    return current_user
+    roles, permissions = auth_repository.get_user_roles_and_permissions(
+        db, current_user.id
+    )
+    return CurrentUserResponse.model_validate(
+        {
+            **UserResponse.model_validate(current_user).model_dump(),
+            "roles": roles,
+            "permissions": permissions,
+        }
+    )
 
 
 @router.post("/logout")
