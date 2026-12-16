@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from dsa_mock_api.database.models.topic import Topic
 from dsa_mock_api.database.session import SessionLocal
-
+from dsa_mock_api.scripts.question_catalog import EXTRA_TOPICS
 
 TOPICS = [
     {
@@ -69,7 +69,7 @@ def seed_topics():
                 description=topic["description"],
                 is_active=True,
             )
-            for topic in TOPICS
+            for topic in [*TOPICS, *EXTRA_TOPICS]
             if topic["name"] not in existing_names
         ]
 
