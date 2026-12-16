@@ -48,3 +48,18 @@ class CollectionType(str, Enum):
     ALL = "ALL"
     BLIND_75 = "BLIND_75"
     TOP_150 = "TOP_150"
+    NEETCODE_150 = "NEETCODE_150"
+
+
+class MockSessionKind(str, Enum):
+    NORMAL = "NORMAL"
+    # Three questions picked from the user's history, with AI hints, code
+    # review and a debrief.
+    AI_COACH = "AI_COACH"
+
+
+class CoachPickSlot(str, Enum):
+    FIX = "FIX"
+    LEARN = "LEARN"
+    STRETCH = "STRETCH"
+    EXTRA = "EXTRA"

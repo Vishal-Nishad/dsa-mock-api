@@ -36,6 +36,15 @@ class UserResponse(BaseModel):
     created_at: datetime
 
 
+class CurrentUserResponse(UserResponse):
+    """The signed-in user, with the roles and permissions the frontend uses
+    to show or hide admin features. The API still checks every request."""
+
+    roles: list[str] = Field(default_factory=list)
+    # "resource:action", for example "questions:update".
+    permissions: list[str] = Field(default_factory=list)
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

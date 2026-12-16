@@ -1,10 +1,10 @@
 """Safely apply Alembic migrations to the dedicated PostgreSQL test database.
 
 Required environment variable:
-    TEST_DATABASE_URL=postgresql+psycopg://...@localhost:5433/dsa_mock_test
-    $env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5433/dsa_mock_test"
+    TEST_DATABASE_URL=postgresql+psycopg://...@localhost:5433/tech_arena_test
+    $env:TEST_DATABASE_URL = "postgresql+psycopg://tech_arena_app:YOUR_PASSWORD@localhost:5433/tech_arena_test"
 
-This script refuses to run unless the URL and server both identify dsa_mock_test.
+This script refuses to run unless the URL and server both identify tech_arena_test.
 It does not change .env or the SQLite test configuration.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ from sqlalchemy.engine import make_url
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_DATABASE = "dsa_mock_test"
+EXPECTED_DATABASE = "tech_arena_test"
 
 
 def main() -> None:
