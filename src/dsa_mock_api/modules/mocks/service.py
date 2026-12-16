@@ -225,6 +225,9 @@ def _build_mock_result(mock_session):
                 "position": session_question.position,
                 "question": session_question.question,
                 "attempt": attempt,
+                "pick_slot": session_question.pick_slot,
+                "pick_reason": session_question.pick_reason,
+                "hints_used": session_question.hints_used,
             }
         )
 
@@ -239,6 +242,7 @@ def _build_mock_result(mock_session):
     return {
         "id": mock_session.id,
         "collection": mock_session.collection,
+        "kind": mock_session.kind,
         "status": mock_session.status,
         "total_questions": total_questions,
         "submitted_questions": submitted_questions,

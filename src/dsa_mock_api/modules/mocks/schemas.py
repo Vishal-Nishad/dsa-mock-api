@@ -10,8 +10,10 @@ from pydantic import (
 
 from dsa_mock_api.common.enums import (
     AttemptStatus,
+    CoachPickSlot,
     CollectionType,
     Difficulty,
+    MockSessionKind,
     MockSessionStatus,
 )
 
@@ -57,6 +59,12 @@ class SessionQuestionResponse(BaseModel):
     question_id: int
     position: int
     question: MockQuestionResponse
+    # Set once the question has a code submission or was skipped.
+    attempt_status: AttemptStatus | None = None
+    # AI sessions only: why the question was picked, and hints taken.
+    pick_slot: CoachPickSlot | None = None
+    pick_reason: str | None = None
+    hints_used: int = 0
 
 
 class MockSessionSummary(BaseModel):
@@ -64,6 +72,7 @@ class MockSessionSummary(BaseModel):
 
     id: int
     collection: CollectionType
+    kind: MockSessionKind = MockSessionKind.NORMAL
     total_questions: int
     selected_topic_ids: list[int] | None
     status: MockSessionStatus
@@ -112,11 +121,15 @@ class MockSessionResultQuestion(BaseModel):
     position: int
     question: MockQuestionResponse
     attempt: MockAttemptResult | None
+    pick_slot: CoachPickSlot | None = None
+    pick_reason: str | None = None
+    hints_used: int = 0
 
 
 class MockSessionResultResponse(BaseModel):
     id: int
     collection: CollectionType
+    kind: MockSessionKind = MockSessionKind.NORMAL
     status: MockSessionStatus
     total_questions: int
     submitted_questions: int
