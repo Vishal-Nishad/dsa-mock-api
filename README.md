@@ -27,7 +27,7 @@ The idea behind this project is simple:
 
 This project is also a practical exercise in designing a modular backend: API contracts, relational data modeling, SQL aggregation, transaction management, concurrency control, database migrations, and automated testing.
 
-> **Project scope:** This repository provides the backend API and records user-reported outcomes. It is not an online code judge: it does not compile or execute submitted solutions or automatically verify whether code passes test cases.
+> **Project scope:** This repository is the backend API for a personal DSA revision platform. Problem statements and public examples are imported automatically from the source page (LeetCode / GeeksforGeeks) the first time a question is opened, then served from PostgreSQL. Code is never executed inside FastAPI: Run/Submit send it to the external OnlineCompiler.io API, and the verdict updates practice progress. Everything is designed to run on free tiers with no credit card — see [Deployment](docs/DEPLOYMENT.md).
 
 ---
 
@@ -42,6 +42,9 @@ This project is also a practical exercise in designing a modular backend: API co
 | Mock s | Generate a session using the user's collection, topic selection, and practice history. |
 | Submission and results | Record one outcome per mock question, complete the session, and calculate a result. |
 | Progress analytics | View overall, collection-wise, and topic-wise practice metrics. |
+| Problem import | On first open, fetch the question's source page, extract statement, constraints and public examples with Groq, and cache them in PostgreSQL. |
+| Code execution | Run code against public examples, or submit against all test cases, through the OnlineCompiler.io API. |
+| AI coach | Dashboard overview of recent attempts; an AI chat tutor; AI Mock Quiz (technical interview MCQs, each answer checked by a second AI pass); AI Algo Talk (short explanations of DSA, ML and DL topics, with follow-up chat); and AI Curated Questions Mock: 3 questions picked from your history (fix, learn, stretch) with step-by-step hints, code review and a debrief. Uses the free Groq key. |
 | API documentation | Explore and try the endpoints through the automatically generated Swagger UI and ReDoc. |
 
 ### Mock question selection
@@ -108,6 +111,9 @@ Only `SOLVED` outcomes contribute to the solved count.
 | Type checking | Mypy |
 | Python environment and dependency management | uv |
 | Local database option | Docker Compose |
+| Question extraction (external, free tier) | Groq API (`openai/gpt-oss-120b`) |
+| Page fetching for LeetCode (external, free) | Jina Reader (`r.jina.ai`) |
+| Code execution (external, free tier) | OnlineCompiler.io run-tests API |
 
 ---
 
@@ -174,7 +180,9 @@ A typical write request follows this flow:
 | Module | Responsibility |
 |---|---|
 | `topics` | Manage the DSA topic taxonomy. |
-| `questions` | Manage the question bank and question filters. |
+| `questions` | Manage the question bank and question filters; import statement and public examples from the source page (`importer.py`). |
+| `test_cases` | Admin management of a question's public (sample) and hidden test cases. |
+| `submissions` | Run code against sample cases, submit against all cases via OnlineCompiler.io, and store verdicts. |
 | `collections` | Expose logical question sets: `ALL`, `BLIND_75`, and `TOP_150`. |
 | `attempts` | Store standalone practice attempts and mock-linked outcomes. |
 | `mocks` | Create sessions, select questions, manage lifecycle, and calculate results. |
@@ -236,18 +244,25 @@ Topics and questions are deactivated rather than physically deleted. Historical 
 ## 📁 Project structure
 
 ```text
-dsa-mock-api/
+tech-arena-api/
 ├── .github/
 │   └── workflows/
 ├── data/
 │   └── seed/
 ├── docs/
-│   └── AUTHENTICATION.md
+│   ├── ARCHITECTURE.md
+│   ├── AUTHENTICATION.md
+│   ├── DEPLOYMENT.md
+│   └── PROJECT_GUIDE.md
+├── integration/
+│   └── postgres/
 ├── migrations/
 │   ├── versions/
 │   └── env.py
 ├── scripts/
-│   └── check_db.py
+│   ├── check_db.py
+│   ├── check_question_import.py
+│   └── upgrade_test_db.py
 ├── src/
 │   └── dsa_mock_api/
 │       ├── api/
@@ -271,13 +286,15 @@ dsa-mock-api/
 │       │   ├── mocks/
 │       │   ├── progress/
 │       │   ├── questions/
+│       │   ├── submissions/
+│       │   ├── test_cases/
 │       │   └── topics/
 │       └── scripts/
+│           ├── make_admin.py
 │           ├── seed_permissions.py
 │           └── seed_topics.py
 ├── tests/
 │   ├── api/
-│   ├── integration/
 │   ├── unit/
 │   └── conftest.py
 ├── .env.example
@@ -319,8 +336,8 @@ docker compose version
 ### 1. Clone the repository
 
 ```powershell
-git clone https://github.com/Vishal-Nishad/dsa-mock-api.git
-cd dsa-mock-api
+git clone https://github.com/Vishal-Nishad/tech-arena-api.git
+cd tech-arena-api
 ```
 
 ### 2. Install dependencies
@@ -345,13 +362,18 @@ For the Docker Compose database in this repository, use:
 
 ```dotenv
 APP_NAME=DSA Mock API
-DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/dsa_mock
+DATABASE_URL=postgresql+psycopg://tech_arena_app:change-me@localhost:5433/tech_arena
+POSTGRES_PASSWORD=change-me   # same password as in DATABASE_URL; docker-compose.yml reads it
 
 JWT_SECRET_KEY=replace-with-a-long-random-secret
 JWT_ALGORITHM=HS256
 
 ACCESS_TOKEN_EXPIRE_MINUTES=15
 REFRESH_TOKEN_EXPIRE_DAYS=7
+
+# Needed for question import and Run/Submit (both have free tiers, no card)
+GROQ_API_KEY=
+ONLINECOMPILER_API_KEY=
 ```
 
 Generate a strong local JWT secret with:
@@ -362,7 +384,7 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
 
 Copy the generated value into `JWT_SECRET_KEY`.
 
-**Important configuration note:** the committed `docker-compose.yml` creates a local database named `dsa_mock` with PostgreSQL user `postgres` and password `postgres`. The committed `.env.example` may contain a different sample database username/password. Make sure `DATABASE_URL` matches the database you actually run. Do not use the local Docker credentials or a development JWT secret in production.
+**Important configuration note:** `docker-compose.yml` creates PostgreSQL 19 with database `tech_arena` and user `tech_arena_app`, whose password is `POSTGRES_PASSWORD` from `.env`. Use the same password in `DATABASE_URL`. The password is applied only when the volume is first created; changing it later needs `ALTER ROLE tech_arena_app PASSWORD '...'` inside the database. Do not use the local Docker credentials or a development JWT secret in production.
 
 The `.env` file is ignored by Git. Never commit real credentials or secrets.
 
@@ -380,7 +402,7 @@ Check the container:
 docker compose ps
 ```
 
-The Compose service exposes PostgreSQL on `localhost:5432` and persists database data in the named Docker volume `dsa_mock_postgres_data`.
+The Compose service exposes PostgreSQL on `localhost:5433` (container port 5432) and persists database data in the named Docker volume `tech_arena_postgres_data`.
 
 To view database logs:
 
@@ -415,9 +437,9 @@ If the connection fails, check:
 - PostgreSQL container is running.
 - `DATABASE_URL` host and port are correct.
 - Database name, username, and password match the Compose configuration.
-- Port `5432` is not already occupied by another PostgreSQL server.
+- Port `5433` is not already occupied by another PostgreSQL server (for example a PostgreSQL installed on Windows: stop its service).
 
-If port `5432` is already in use, either stop the other service or change the host-side port mapping in `docker-compose.yml` and update the port in `DATABASE_URL` to match. The container-side port remains `5432`.
+If port `5433` is already in use, either stop the other service or set `POSTGRES_PORT` in `.env` to another host port and update the port in `DATABASE_URL` to match. The container-side port remains `5432`.
 
 ### 6. Apply database migrations
 
@@ -443,6 +465,14 @@ Seed the predefined DSA topics:
 
 ```powershell
 uv run python -m dsa_mock_api.scripts.seed_topics
+```
+
+Add the question bank (Blind 75, LeetCode Top Interview 150 and NeetCode 150: 224
+problems, safe to run again), then import their statements and examples:
+
+```powershell
+uv run python -m dsa_mock_api.scripts.seed_questions
+uv run python -m dsa_mock_api.scripts.import_question_details
 ```
 
 Seed the role/permission records required by the application's access-control setup:
@@ -498,7 +528,7 @@ docker compose up -d db
 Configure `.env` to match the Compose credentials:
 
 ```dotenv
-DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/dsa_mock
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/tech_arena
 ```
 
 ### Option B: Existing PostgreSQL installation
@@ -508,14 +538,14 @@ Create a database and application user in your PostgreSQL installation, then gra
 For example, using `psql` as a database administrator:
 
 ```sql
-CREATE USER dsa_mock_app WITH PASSWORD 'change-this-password';
-CREATE DATABASE dsa_mock OWNER dsa_mock_app;
+CREATE USER tech_arena_app WITH PASSWORD 'change-this-password';
+CREATE DATABASE tech_arena OWNER tech_arena_app;
 ```
 
 Then configure:
 
 ```dotenv
-DATABASE_URL=postgresql+psycopg://dsa_mock_app:change-this-password@localhost:5432/dsa_mock
+DATABASE_URL=postgresql+psycopg://tech_arena_app:change-this-password@localhost:5432/tech_arena
 ```
 
 Use a strong password and ensure the database user has the privileges needed to run the migrations and application queries.
@@ -581,9 +611,13 @@ All versioned endpoints are mounted under `/api/v1`.
 |---|---|---|
 | POST | `/api/v1/questions/` | Create a question |
 | GET | `/api/v1/questions/` | List and filter questions |
-| GET | `/api/v1/questions/{question_id}` | Get question details |
+| POST | `/api/v1/questions/import` | Create a question from a public problem URL (admin) |
+| GET | `/api/v1/questions/{question_id}` | Get question details (imports details on first open) |
+| POST | `/api/v1/questions/{question_id}/import-details` | Re-import details from the source page (admin) |
 | PATCH | `/api/v1/questions/{question_id}` | Update a question |
 | DELETE | `/api/v1/questions/{question_id}` | Soft-delete a question |
+| GET | `/api/v1/questions/{question_id}/test-cases` | List public and hidden test cases (admin) |
+| PUT | `/api/v1/questions/{question_id}/test-cases` | Replace all test cases atomically (admin) |
 
 Question listing supports pagination and filters such as topic, difficulty, and collection.
 
@@ -617,6 +651,15 @@ Supported collection names: `ALL`, `BLIND_75`, `TOP_150`.
 | POST | `/api/v1/mocks/{session_id}/complete` | Complete a session |
 | GET | `/api/v1/mocks/{session_id}/result` | Retrieve a completed session result |
 
+### Submissions
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/v1/submissions/run` | Run code against public sample cases only (nothing is saved) |
+| POST | `/api/v1/submissions/submit` | Run code against all cases, store the submission, update progress |
+| GET | `/api/v1/submissions/` | List the current user's submissions; filter by `question_id` |
+| GET | `/api/v1/submissions/{submission_id}` | Get one of the current user's submissions |
+
 ### Progress
 
 | Method | Endpoint | Description |
@@ -624,6 +667,26 @@ Supported collection names: `ALL`, `BLIND_75`, `TOP_150`.
 | GET | `/api/v1/progress/overview` | Overall progress and recent activity |
 | GET | `/api/v1/progress/collections` | Progress by collection |
 | GET | `/api/v1/progress/topics` | Progress by topic; supports a collection filter |
+
+### AI coach
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/coach/insights` | Dashboard AI overview, with the next question and one to retry |
+| POST | `/api/v1/coach/insights/refresh` | Rewrite the overview now (once per cooldown) |
+| GET | `/api/v1/coach/quota` | Curated mocks, chat messages and quizzes left in the last 24 hours, and the unfinished mock |
+| POST | `/api/v1/coach/sessions` | Start an AI session of 3 picked questions, or resume the unfinished one |
+| GET, POST | `/api/v1/coach/sessions/{session_id}/questions/{session_question_id}/hints` | List hints, or get the next one (3 levels) |
+| GET, POST | `/api/v1/coach/submissions/{submission_id}/review` | AI review of a submission made in an AI session |
+| GET | `/api/v1/coach/sessions/{session_id}/debrief` | Debrief of a completed AI session |
+| POST | `/api/v1/coach/chat` | Chat with the AI tutor (send the conversation; optional `topic_key` for Algo Talk) |
+| GET | `/api/v1/coach/algo-talk/topics` | Algo Talk catalog: DSA, ML and DL topics by group |
+| GET | `/api/v1/coach/algo-talk/topics/{key}` | Short explanation of one topic (generated once, then shared) |
+| GET | `/api/v1/coach/quizzes/topics` | Quiz topics |
+| POST | `/api/v1/coach/quizzes` | Create a quiz (topic, difficulty, 5 or 10 questions) |
+| GET | `/api/v1/coach/quizzes` | Your recent quizzes |
+| GET | `/api/v1/coach/quizzes/{quiz_id}` | One quiz; answers stay hidden until each question is answered |
+| POST | `/api/v1/coach/quizzes/{quiz_id}/answers` | Answer one question; returns the reveal and the score |
 
 For exact request and response schemas, query parameters, and interactive requests, run the application and open [Swagger UI](http://127.0.0.1:8000/docs).
 
@@ -633,10 +696,12 @@ For exact request and response schemas, query parameters, and interactive reques
 
 More detailed technical documentation is maintained separately:
 
+- **[Architecture & Design](docs/ARCHITECTURE.md)** — high-level and low-level design, data model, and design trade-offs.
 - **[Authentication and Authorization](docs/AUTHENTICATION.md)** — registration, login, token lifecycle, and access-control design.
-- **[FastAPI Project &  Guide](docs/FASTAPI_PROJECT__GUIDE.md)** — module-by-module business logic, database design, trade-offs, and  questions.
+- **[Project Guide](docs/PROJECT_GUIDE.md)** — module-by-module business logic, database design, and trade-offs.
+- **[Deployment](docs/DEPLOYMENT.md)** — free, no-credit-card hosting plan (Cloudflare Pages, Render, Neon) and free-tier limits of every external service.
 
-The  guide is a separate document so the main README stays focused on project discovery, architecture, and setup.
+The detailed guides are separate documents so the main README stays focused on project discovery, architecture, and setup.
 
 ---
 
@@ -699,20 +764,96 @@ uv run alembic downgrade -1
 | Variable | Purpose | Example / default |
 |---|---|---|
 | `APP_NAME` | Application name | `DSA Mock API` |
-| `DATABASE_URL` | SQLAlchemy database connection URL | `postgresql+psycopg://user:password@localhost:5432/dsa_mock` |
+| `DATABASE_URL` | SQLAlchemy database connection URL | `postgresql+psycopg://user:password@localhost:5432/tech_arena` |
 | `JWT_SECRET_KEY` | Secret used for signing JWTs | Generate a strong random value |
 | `JWT_ALGORITHM` | JWT signing algorithm | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access-token lifetime in minutes | `15` |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh-token lifetime in days | `7` |
 | `REFRESH_TOKEN_COOKIE_SECURE` | Whether refresh cookie requires HTTPS | `False` for local development; `True` in production |
+| `GROQ_API_KEY` | Groq key for question extraction ([console.groq.com/keys](https://console.groq.com/keys)) | empty = import disabled |
+| `GROQ_MODEL` | Groq model used for extraction | `openai/gpt-oss-120b` |
+| `GROQ_MAX_TOKENS` / `GROQ_REASONING_EFFORT` | Output budget and reasoning effort for extraction | `3000` / `low` |
+| `JINA_API_KEY` | Optional Jina Reader key; without it the limit is ~20 requests/minute | empty |
+| `QUESTION_IMPORT_MAX_PAGE_CHARS` | Max page text sent to Groq (keeps requests under the free 8K tokens/minute) | `15000` |
+| `QUESTION_IMPORT_RETRY_COOLDOWN_SECONDS` | Wait before retrying a failed automatic import | `600` |
+| `ONLINECOMPILER_API_KEY` | OnlineCompiler.io key for Run/Submit | empty = code execution disabled |
+| `ONLINECOMPILER_REQUEST_TIMEOUT_SECONDS` | HTTP timeout for a run-tests request | `65` |
+| `ONLINECOMPILER_TIME_LIMIT_SECONDS` | Per-test-case time limit | `2` |
+| `ONLINECOMPILER_MAX_TESTS_PER_REQUEST` | Max test cases sent in one request | `32` |
 
 The settings are loaded through `pydantic-settings` from environment variables and the `.env` file. Do not commit `.env`.
 
 ---
 
+## Code execution (OnlineCompiler.io)
+
+Run and Submit use the [OnlineCompiler.io](https://onlinecompiler.io) `run-tests` REST API
+(`modules/submissions/onlinecompiler.py`). Source code is never executed inside FastAPI.
+Set `ONLINECOMPILER_API_KEY` in `.env`; without it Run/Submit return HTTP 503.
+
+- All test cases of a question go in **one** request; the API returns a verdict per test.
+- Output is compared after trimming surrounding whitespace (`checker: "trim"`).
+- Supported languages and compiler IDs: Python (`python-3.14`), JavaScript (`nodejs-24`),
+  Java (`openjdk-25`), C++ (`g++-15`).
+- Hidden test inputs, outputs and per-test details are never returned to the client.
+
+**Input format:** a test case's `input_data` is sent to the program as **stdin**, and stdout
+must match `expected_output`. Imported examples keep the source's wording, e.g.
+`nums = [2,7,11,15], target = 9` → `[0,1]`, so a solution must read that line and print the
+answer exactly (`[0,1]`, not `[0, 1]`).
+
+## Question details import
+
+The first time a question is opened (`GET /api/v1/questions/{id}`, from the question page
+or a mock), the backend checks `questions.details_imported_at`:
+
+- **Already imported** → statement, constraints and examples are served from PostgreSQL.
+  No external call is made.
+- **Not imported** → it fetches the question's `problem_url`, extracts the details with
+  Groq, saves them, and marks the question imported. Public examples are stored as sample
+  test cases (`is_sample = true`). Hidden and admin-managed test cases are never touched.
+
+How each source is fetched (`modules/questions/importer.py`):
+
+| Source | How the page is read | Why |
+|---|---|---|
+| LeetCode, with its number (`leetcode_id`) | Public mirror `leetcode.doocs.org/en/lc/{number}/`, problem section only; accepted only if it links to the same LeetCode problem | About 1 second and not behind Cloudflare |
+| LeetCode (no number, or mirror failed) | Jina Reader, asking only for the title, difficulty badge and description as HTML | LeetCode returns 403 to server requests and Cloudflare often blocks Jina; selecting the HTML keeps exponents (`10^4`, not `104`) |
+| GeeksforGeeks | Direct request; the problem is read from the page's embedded `__NEXT_DATA__` JSON | The statement is rendered by JavaScript, and GFG blocks Jina Reader |
+| Any other site | Direct request and HTML-to-text; Jina Reader if blocked | Generic fallback |
+
+If an automatic import fails, the question still opens (without details) and shows a
+Retry button; otherwise it is retried on a later open after
+`QUESTION_IMPORT_RETRY_COOLDOWN_SECONDS` (default 10 minutes). With the mirror, a first
+open takes about a second (the page is parsed in code, no Groq); through Jina it takes 20–120 seconds. GFG takes
+2–3 seconds. To import every missing question ahead of time:
+`uv run python -m dsa_mock_api.scripts.import_question_details`.
+
+Check the import against the live services without touching the database:
+
+```bash
+uv run python scripts/check_question_import.py
+uv run python scripts/check_question_import.py https://leetcode.com/problems/3sum/
+```
+
+### Admin import from a URL
+
+1. Register and log in with the account that should administer the question library.
+2. Seed role permissions once: `python -m dsa_mock_api.scripts.seed_permissions`.
+3. Grant the account the admin role: `python -m dsa_mock_api.scripts.make_admin your-email@example.com`.
+4. Set `GROQ_API_KEY` in the backend `.env` (keep it server-side; never put it in the frontend).
+5. Open **Questions → Import from URL**, give the public problem URL, topic and fallback
+   difficulty, then import (`POST /api/v1/questions/import`, needs `questions:create`).
+
+Difficulty from the source takes precedence; the selected difficulty is used only when the
+source has no recognized value. To refresh an already imported question, call
+`POST /api/v1/questions/{id}/import-details` (needs `questions:update`).
+
+---
+
 ## 🔐 Security and deployment notes
 
-This repository is configured for local development. Before deploying it publicly:
+This repository is configured for local development. The free hosting plan (Cloudflare Pages + Render + Neon, no credit card) and every free-tier limit are documented in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. Before deploying it publicly:
 
 - Use a managed PostgreSQL database or a properly secured PostgreSQL deployment.
 - Set a strong, unique `JWT_SECRET_KEY` using the hosting provider's secret manager.
@@ -778,47 +919,3 @@ No license has been specified in this repository yet. Unless a license is added,
 **Built to make DSA preparation more structured, measurable, and consistent.**
 
 </div>
-
-## Code execution (Judge0 CE)
-
-The submission API uses a Judge0 CE-compatible HTTP endpoint. The application does not
-execute untrusted source code inside FastAPI. Configure these environment variables
-before enabling Run/Submit:
-
-- `JUDGE0_BASE_URL`: Judge0 API base URL, for example `http://localhost:2358`.
-- `JUDGE0_AUTH_TOKEN` / `JUDGE0_AUTH_USER`: optional credentials if required by the instance.
-- `JUDGE0_REQUEST_TIMEOUT_SECONDS`: HTTP request timeout (default 20 seconds).
-- `JUDGE0_CPU_TIME_LIMIT_SECONDS`: per-test-case CPU limit (default 2 seconds).
-- `JUDGE0_MEMORY_LIMIT_KB`: per-test-case memory limit (default 262144 KB).
-
-Supported language IDs target the standard Judge0 CE language catalog: Python 3 (71),
-JavaScript/Node.js (63), Java (62), and C++ (54). Confirm these IDs against the
-deployed Judge0 instance before using it.
-
-### Submission endpoints
-
-- `POST /api/v1/submissions/run`: executes only public sample cases; does not persist an
-  attempt or mark a question solved.
-- `POST /api/v1/submissions/submit`: executes the complete test suite, stores source
-  code and verdict, and updates question progress from the actual verdict.
-- `GET /api/v1/submissions?question_id=...`: lists the authenticated user's submissions.
-- `GET /api/v1/submissions/{submission_id}`: retrieves one of the authenticated user's
-  submissions.
-- `PUT /api/v1/questions/{question_id}/test-cases`: admin-only atomic replacement of
-  the question's public and hidden test cases.
-- `GET /api/v1/questions/{question_id}/test-cases`: admin-only test-case listing.
-
-Only sample test cases are included in question responses. Hidden test inputs and expected
-outputs are never returned by the public question or submission APIs.
-
-## Import questions from a public problem URL
-
-1. Register and log in with the account that should administer the question library.
-2. Seed role permissions once: `python -m dsa_mock_api.scripts.seed_permissions`.
-3. Grant the existing account the admin role: `python -m dsa_mock_api.scripts.make_admin your-email@example.com`.
-4. Configure `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite` in the backend `.env` file. Keep the key server-side; never put it in the frontend.
-5. Open **Questions → Import from URL**, provide the public problem URL, topic, and fallback difficulty, then import.
-
-The importer saves the extracted statement and publicly displayed examples in PostgreSQL. It does not generate hidden tests. Difficulty returned by the source takes precedence; the selected difficulty is used only when the source does not provide a recognized value. Review mathematical constraints after import because source-page formatting can be lossy.
-
-The import API is `POST /api/v1/questions/import` and requires `questions:create` permission. The question's sample cases are returned by the normal question-detail API and are used by the coding workspace.

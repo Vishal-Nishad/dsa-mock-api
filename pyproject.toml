@@ -1,5 +1,5 @@
 [project]
-name = "dsa-mock-api"
+name = "tech-arena-api"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -12,7 +12,6 @@ dependencies = [
     "email-validator>=2.4.0",
     "fastapi>=0.165.0",
     "httpx>=0.28.1",
-    "google-genai>=1.0.0",
     "psycopg[binary]>=3.3.9",
     "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.3",
@@ -23,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-dsa-mock-api = "dsa_mock_api:main"
+tech-arena-api = "dsa_mock_api:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
@@ -55,3 +54,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
+
+[tool.uv.build-backend]
+# The Python package keeps its original name; only the project name changed.
+module-name = "dsa_mock_api"
