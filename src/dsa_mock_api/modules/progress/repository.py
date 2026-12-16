@@ -39,6 +39,8 @@ def _apply_collection_filter(statement, collection: CollectionType):
         statement = statement.where(Question.is_blind_75.is_(True))
     elif collection == CollectionType.TOP_150:
         statement = statement.where(Question.is_top_150.is_(True))
+    elif collection == CollectionType.NEETCODE_150:
+        statement = statement.where(Question.is_neetcode_150.is_(True))
     return statement
 
 

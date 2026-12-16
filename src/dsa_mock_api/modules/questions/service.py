@@ -1,14 +1,31 @@
 import logging
+import time
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from dsa_mock_api.common.enums import CollectionType, Difficulty
+from dsa_mock_api.core.config import settings
 from dsa_mock_api.database.models import Question, Topic
 from dsa_mock_api.modules.questions import repository
 from dsa_mock_api.modules.questions.importer import import_question_details
 from dsa_mock_api.modules.questions.schemas import QuestionCreate, QuestionUpdate
+
+logger = logging.getLogger(__name__)
+
+# question_id -> monotonic time of the last failed automatic import. Kept in
+# memory (per process): a failure only delays the next automatic attempt, it
+# never blocks the admin "import-details" endpoint.
+_failed_auto_imports: dict[int, float] = {}
+
+
+def _auto_import_on_cooldown(question_id: int) -> bool:
+    failed_at = _failed_auto_imports.get(question_id)
+    if failed_at is None:
+        return False
+    cooldown = settings.QUESTION_IMPORT_RETRY_COOLDOWN_SECONDS
+    return time.monotonic() - failed_at < cooldown
 
 
 def _get_active_topic(db: Session, topic_id: int) -> Topic:
@@ -82,7 +99,9 @@ def list_questions(
     )
 
 
-def get_question(db: Session, question_id: int) -> Question:
+def get_question(
+    db: Session, question_id: int, *, retry_import: bool = False
+) -> Question:
     question = repository.get_active_question(db, question_id)
     if question is None:
         raise HTTPException(
@@ -92,13 +111,22 @@ def get_question(db: Session, question_id: int) -> Question:
 
     # Lazily enrich legacy/incomplete questions on first open.
     # Successful imports are cached, even when no public examples exist
-    if question.problem_url and question.details_imported_at is None:
+    # After a failure, wait QUESTION_IMPORT_RETRY_COOLDOWN_SECONDS before trying
+    # again, so a broken source does not slow down every open. retry_import
+    # (the user's explicit "Retry" click) skips that wait.
+    if (
+        question.problem_url
+        and question.details_imported_at is None
+        and (retry_import or not _auto_import_on_cooldown(question_id))
+    ):
         try:
             import_question_details(db, question)
             db.commit()
+            _failed_auto_imports.pop(question_id, None)
         except Exception:
             db.rollback()
-            logging.getLogger(__name__).exception(
+            _failed_auto_imports[question_id] = time.monotonic()
+            logger.exception(
                 "Automatic question enrichment failed for question_id=%s",
                 question_id,
             )

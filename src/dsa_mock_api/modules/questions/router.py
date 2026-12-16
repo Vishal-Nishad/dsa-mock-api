@@ -54,6 +54,7 @@ def import_question_from_url_endpoint(
             difficulty_fallback=data.difficulty,
             is_blind_75=data.is_blind_75,
             is_top_150=data.is_top_150,
+            is_neetcode_150=data.is_neetcode_150,
         )
         db.commit()
         db.refresh(question)
@@ -107,8 +108,15 @@ def get_question(
     question_id: int,
     db: Annotated[Session, Depends(get_db)],
     _current_user=Depends(require_permission("questions", "read")),
+    retry_import: bool = Query(
+        default=False,
+        description=(
+            "If the details were never imported, try now even when the last "
+            "automatic attempt failed recently."
+        ),
+    ),
 ):
-    return service.get_question(db, question_id)
+    return service.get_question(db, question_id, retry_import=retry_import)
 
 
 @router.patch("/{question_id}", response_model=QuestionResponse)

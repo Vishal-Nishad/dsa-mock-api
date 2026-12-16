@@ -53,6 +53,8 @@ def list_active_questions(
         statement = statement.where(Question.is_blind_75.is_(True))
     elif collection == CollectionType.TOP_150:
         statement = statement.where(Question.is_top_150.is_(True))
+    elif collection == CollectionType.NEETCODE_150:
+        statement = statement.where(Question.is_neetcode_150.is_(True))
 
     statement = (
         statement.order_by(Question.id.asc())

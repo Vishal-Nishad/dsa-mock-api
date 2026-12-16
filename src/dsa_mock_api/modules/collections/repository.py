@@ -19,6 +19,8 @@ def _base_question_statement(collection: CollectionType):
         statement = statement.where(Question.is_blind_75.is_(True))
     elif collection == CollectionType.TOP_150:
         statement = statement.where(Question.is_top_150.is_(True))
+    elif collection == CollectionType.NEETCODE_150:
+        statement = statement.where(Question.is_neetcode_150.is_(True))
 
     return statement
 
@@ -44,6 +46,8 @@ def count_questions(
         statement = statement.where(Question.is_blind_75.is_(True))
     elif collection == CollectionType.TOP_150:
         statement = statement.where(Question.is_top_150.is_(True))
+    elif collection == CollectionType.NEETCODE_150:
+        statement = statement.where(Question.is_neetcode_150.is_(True))
 
     if topic_id is not None:
         statement = statement.where(Question.topic_id == topic_id)
@@ -98,6 +102,8 @@ def difficulty_counts(
         statement = statement.where(Question.is_blind_75.is_(True))
     elif collection == CollectionType.TOP_150:
         statement = statement.where(Question.is_top_150.is_(True))
+    elif collection == CollectionType.NEETCODE_150:
+        statement = statement.where(Question.is_neetcode_150.is_(True))
 
     return {difficulty: int(count) for difficulty, count in db.execute(statement)}
 
@@ -126,6 +132,8 @@ def topic_counts(
         statement = statement.where(Question.is_blind_75.is_(True))
     elif collection == CollectionType.TOP_150:
         statement = statement.where(Question.is_top_150.is_(True))
+    elif collection == CollectionType.NEETCODE_150:
+        statement = statement.where(Question.is_neetcode_150.is_(True))
 
     return [
         {

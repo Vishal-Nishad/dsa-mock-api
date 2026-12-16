@@ -9,6 +9,7 @@ COLLECTION_DESCRIPTIONS = {
     CollectionType.ALL: "All active questions across active topics.",
     CollectionType.BLIND_75: "The curated Blind 75 interview question collection.",
     CollectionType.TOP_150: "The curated LeetCode Top Interview 150 question collection.",
+    CollectionType.NEETCODE_150: "The curated NeetCode 150 question collection.",
 }
 
 

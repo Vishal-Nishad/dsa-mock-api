@@ -40,6 +40,7 @@ class QuestionImportRequest(BaseModel):
     difficulty: Difficulty
     is_blind_75: bool = False
     is_top_150: bool = False
+    is_neetcode_150: bool = False
 
     @field_validator("problem_url")
     @classmethod
@@ -61,6 +62,7 @@ class QuestionCreate(BaseModel):
     problem_url: str | None = Field(default=None, max_length=500)
     is_blind_75: bool = False
     is_top_150: bool = False
+    is_neetcode_150: bool = False
 
     @field_validator("title", "description")
     @classmethod
@@ -105,6 +107,7 @@ class QuestionUpdate(BaseModel):
     problem_url: str | None = Field(default=None, max_length=500)
     is_blind_75: bool | None = None
     is_top_150: bool | None = None
+    is_neetcode_150: bool | None = None
     is_active: bool | None = None
 
     @model_validator(mode="after")
@@ -119,6 +122,7 @@ class QuestionUpdate(BaseModel):
             "topic_id",
             "is_blind_75",
             "is_top_150",
+            "is_neetcode_150",
             "is_active",
         )
         for field in required_fields:
@@ -182,6 +186,7 @@ class QuestionResponse(BaseModel):
     problem_url: str | None
     is_blind_75: bool
     is_top_150: bool
+    is_neetcode_150: bool = False
     is_active: bool
     created_at: datetime
     updated_at: datetime
