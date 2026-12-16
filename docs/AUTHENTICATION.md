@@ -1482,11 +1482,17 @@ Example:
   "email": "user@example.com",
   "first_name": "Test",
   "last_name": "User",
-  "is_active": true
+  "is_active": true,
+  "created_at": "2026-01-01T10:00:00Z",
+  "roles": ["USER"],
+  "permissions": ["attempts:create", "attempts:read", "questions:read", "..."]
 }
 ```
 
 The response must not contain `password_hash`.
+
+`roles` and `permissions` (`"resource:action"`) let the frontend show admin features
+only to admins. They are a display hint: every endpoint still checks its permission.
 
 ### 17.4 Refresh
 
@@ -1525,7 +1531,7 @@ The project uses uv for Python dependency and virtual-environment management.
 
 ```powershell
 git clone <YOUR_BACKEND_REPOSITORY_URL>
-cd dsa-mock-api
+cd tech-arena-api
 ```
 
 ## 18.3 Install dependencies
@@ -1551,7 +1557,7 @@ Update `.env` with your local PostgreSQL credentials and application settings.
 Example:
 
 ```env
-DATABASE_URL=postgresql+psycopg://dsa_mock_app:<LOCAL_PASSWORD>@localhost:5433/dsa_mock
+DATABASE_URL=postgresql+psycopg://tech_arena_app:<LOCAL_PASSWORD>@localhost:5433/tech_arena
 
 JWT_SECRET_KEY=<GENERATED_SECRET>
 JWT_ALGORITHM=HS256

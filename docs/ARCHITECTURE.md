@@ -103,6 +103,8 @@ flowchart LR
 - Collection filtering and statistics.
 - Attempts and mock-session lifecycle.
 - Progress aggregation.
+- Question-detail import: on first open, the source page (LeetCode from the public leetcode.doocs.org mirror by problem number, else via Jina Reader; GeeksforGeeks directly) is read, Groq extracts the statement, constraints and public examples, and the result is cached in PostgreSQL.
+- Code execution through the external OnlineCompiler.io API (Run against sample cases, Submit against all cases) with stored submissions and verdicts.
 - Database schema migrations and seed scripts.
 - Automated API tests.
 
@@ -110,9 +112,8 @@ flowchart LR
 
 The reviewed source does **not** implement:
 
-- A code editor or code execution sandbox.
-- Automatic judging of submitted source code.
-- LeetCode API synchronization or scraping.
+- A self-hosted code execution sandbox (execution is delegated to OnlineCompiler.io; no code runs inside FastAPI).
+- Bulk synchronization of question banks from LeetCode or other sites (only per-question import of a known `problem_url`).
 - Payments or subscriptions.
 - Email delivery or password-reset workflow.
 - Redis caching.
@@ -1227,7 +1228,7 @@ Important semantics:
 
 - `PARTIALLY_SOLVED` does not contribute to the current score numerator.
 - `NOT_SOLVED` and `SKIPPED` do not contribute to solved count.
-- The result is based on recorded outcomes, not source-code execution or automated judging.
+- The result is based on recorded attempt outcomes. A Submit through `/submissions/submit` writes that outcome from the actual verdict (`ACCEPTED` → `SOLVED`); the manual outcome endpoint records a self-reported outcome.
 
 ---
 
@@ -1331,11 +1332,13 @@ An interview answer should distinguish an integration from a dependency or libra
 | Python `secrets` + SHA-256 | Implemented | Refresh-token generation and hashed persistence | Token service |
 | Docker Compose PostgreSQL | Local option implemented | Reproducible local DB service | Developer environment |
 | SQLite | Test usage implemented | Fast API tests without PostgreSQL service | Test fixture |
-| External coding problem site | Link only | User can navigate to `problem_url` | Browser navigation, not backend integration |
+| External coding problem site | Implemented (read-only) | Source of statement and public examples for `problem_url` | `questions/importer.py`, on first open |
+| Jina Reader | Implemented | Renders LeetCode pages, which block direct server requests | `questions/importer.py` |
+| Groq API | Implemented | Extracts structured question details from page text | `questions/importer.py` |
+| OnlineCompiler.io | Implemented | Executes Run/Submit test suites | `submissions/onlinecompiler.py` |
 | React frontend | Separate project / integration in progress | User interface | HTTP API |
 | Redis / message broker | Not implemented | Potential cache or async work | Future |
 | Email provider | Not implemented | Potential verification/reset notifications | Future |
-| Code judge/sandbox | Not implemented | Potential source-code evaluation | Future |
 
 ### 17.1 Database integration
 
@@ -1699,7 +1702,7 @@ PostgreSQL remains the source of truth.
 
 ### 26.3 Why not a message broker now?
 
-The current workflows are synchronous database transactions. There is no implemented asynchronous email, code execution, content import, or analytics job requiring a queue.
+The current workflows are synchronous database transactions. Code execution and question import call external HTTP APIs synchronously within the request (with timeouts); there is no asynchronous email, import, or analytics job requiring a queue.
 
 If such tasks are introduced, a broker/worker architecture can isolate slow or retryable work from request latency. It should not be added merely to make the diagram look distributed.
 
@@ -1707,7 +1710,7 @@ If such tasks are introduced, a broker/worker architecture can isolate slow or r
 
 Running arbitrary user-submitted code inside the API server would expose the application host and database credentials to untrusted code.
 
-A future code judge requires a separate isolated execution boundary, with strict CPU/memory/time limits, network restrictions, filesystem isolation, and lifecycle cleanup. This is a separate security-sensitive subsystem, not a feature to implement by calling `exec` inside FastAPI.
+Code execution needs a separate isolated boundary, with strict CPU/memory/time limits, network restrictions, filesystem isolation, and lifecycle cleanup. The project delegates this to the external OnlineCompiler.io API: FastAPI only sends source code and test cases and receives verdicts. It never calls `exec` on user code.
 
 ### 26.5 Why compute progress from attempts?
 
@@ -1877,7 +1880,7 @@ A: There is no current workload that requires them. Adding infrastructure withou
 ### Security and future scope
 
 **Q: Do you execute user-submitted code?**  
-A: No. The current platform records self-reported outcomes. Automatic judging would require an isolated execution service with strict resource and network controls.
+A: Not inside the API. Run/Submit send the code and test cases to the external OnlineCompiler.io sandbox, which enforces time limits and isolation; the backend stores the verdict and updates progress from it. Hidden test inputs and outputs are never returned to the client.
 
 **Q: What would you harden before production?**  
 A: CSRF protection for cookie-authenticated endpoints, strict CORS, secure cookies, rate limiting, secret management, observability, backups, and PostgreSQL concurrency tests in CI.
@@ -1918,7 +1921,7 @@ The following distinctions are intentional:
 - The architecture described as **current** is grounded in the inspected source.
 - The React frontend is a separate project and is not part of this backend source snapshot.
 - The target deployment diagram is illustrative; it is not a deployed infrastructure declaration.
-- Redis, message brokers, background workers, code execution, email delivery, and external question synchronization are future possibilities, not current integrations.
+- Redis, message brokers, background workers, email delivery, and bulk question synchronization are future possibilities, not current integrations. Per-question import (Jina Reader + Groq) and code execution (OnlineCompiler.io) are current integrations.
 - The `ABANDONED` session state exists in the model, but the reviewed public API does not expose an abandon endpoint.
 - `AuthEvent` exists as a model, but a complete event-writing/audit pipeline was not established by the inspected request flows.
 - The source snapshot contained SQLite API tests. PostgreSQL migrations and concurrency tests were exercised separately in the project workflow; the later integration test directory was not present in the uploaded snapshot.
