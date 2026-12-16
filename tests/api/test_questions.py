@@ -80,7 +80,7 @@ def test_admin_can_import_question_from_url(client, db_session, monkeypatch):
     monkeypatch.setattr(
         importer,
         "retrieve_question_details",
-        lambda _url: importer.ImportedQuestion(
+        lambda _url, leetcode_id=None: importer.ImportedQuestion(
             title="Two Sum",
             description="Given nums and target, return the indices.",
             constraints=["2 <= nums.length <= 10^4"],
@@ -324,7 +324,7 @@ def test_opening_question_automatically_imports_details_once(
     token = register_and_login(client, "question-auto-import@example.com")
     calls = []
 
-    def fake_retrieve(url):
+    def fake_retrieve(url, leetcode_id=None):
         calls.append(url)
         return importer.ImportedQuestion(
             title="Trapping Rain Water",
@@ -350,3 +350,69 @@ def test_opening_question_automatically_imports_details_once(
     assert len(first.json()["sample_test_cases"]) == 1
     assert second.status_code == 200
     assert len(calls) == 1
+
+
+def test_failed_automatic_import_is_not_retried_during_cooldown(
+    client, db_session, monkeypatch
+):
+    from fastapi import HTTPException
+
+    from dsa_mock_api.modules.questions import importer, service
+
+    topic = create_topic(db_session)
+    question = Question(**question_payload(topic.id))
+    db_session.add(question)
+    db_session.commit()
+    db_session.refresh(question)
+
+    token = register_and_login(client, "question-import-cooldown@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    calls = []
+
+    def failing_retrieve(url, leetcode_id=None):
+        calls.append(url)
+        raise HTTPException(status_code=502, detail="source blocked")
+
+    monkeypatch.setattr(importer, "retrieve_question_details", failing_retrieve)
+
+    first = client.get(f"/api/v1/questions/{question.id}", headers=headers)
+    second = client.get(f"/api/v1/questions/{question.id}", headers=headers)
+
+    # The question still opens; the failed import is only retried after cooldown.
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200
+    assert len(calls) == 1
+
+    # An explicit retry (the UI's Retry button) skips the cooldown.
+    retried = client.get(
+        f"/api/v1/questions/{question.id}",
+        params={"retry_import": "true"},
+        headers=headers,
+    )
+    assert retried.status_code == 200
+    assert len(calls) == 2
+
+    monkeypatch.setattr(
+        service.settings, "QUESTION_IMPORT_RETRY_COOLDOWN_SECONDS", 0
+    )
+    client.get(f"/api/v1/questions/{question.id}", headers=headers)
+    assert len(calls) == 3
+
+
+def test_me_lists_roles_and_permissions_for_admin_and_user(client, db_session):
+    user_token = register_and_login(client, "plain-user@example.com")
+    admin = admin_token(client, db_session, "roles-admin@example.com")
+
+    user_me = client.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {user_token}"}
+    ).json()
+    admin_me = client.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {admin}"}
+    ).json()
+
+    assert user_me["roles"] == ["USER"]
+    assert "questions:read" in user_me["permissions"]
+    assert "questions:update" not in user_me["permissions"]
+    assert "ADMIN" in admin_me["roles"]
+    assert "questions:update" in admin_me["permissions"]
+    assert "topics:create" in admin_me["permissions"]

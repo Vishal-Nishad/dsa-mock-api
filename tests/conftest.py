@@ -91,11 +91,25 @@ def client(db_session):
 
 
 @pytest.fixture(autouse=True)
-def prevent_live_gemini_calls_in_tests(monkeypatch):
+def prevent_live_import_calls_in_tests(monkeypatch):
+    """Never call Jina Reader, the LeetCode mirror or Groq from tests."""
     from fastapi import HTTPException
-    from dsa_mock_api.modules.questions import importer
+    from dsa_mock_api.modules.questions import importer, service
 
-    def no_live_gemini(_url):
-        raise HTTPException(status_code=503, detail="Gemini disabled in tests")
+    def no_live_import(_url, leetcode_id=None):
+        raise HTTPException(status_code=503, detail="Live import disabled in tests")
 
-    monkeypatch.setattr(importer, "retrieve_question_details", no_live_gemini)
+    monkeypatch.setattr(importer, "retrieve_question_details", no_live_import)
+    monkeypatch.setattr(importer, "READER_ATTEMPT_DELAYS_SECONDS", (0,))
+    monkeypatch.setattr(importer, "fetch_code_signature", lambda url, leetcode_id: None)
+    importer._mirror_cache.clear()
+    service._failed_auto_imports.clear()
+
+    # The AI coach never calls Groq in tests; tests that need an answer patch
+    # coach.llm.chat themselves.
+    from dsa_mock_api.modules.coach import llm
+
+    def no_live_ai(*_args, **_kwargs):
+        raise llm.AIUnavailableError("Live AI disabled in tests")
+
+    monkeypatch.setattr(llm, "chat", no_live_ai)

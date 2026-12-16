@@ -116,3 +116,32 @@ def test_submit_wrong_answer_does_not_mark_solved(client, db_session, monkeypatc
     assert response.status_code == 201
     assert response.json()["status"] == "WRONG_ANSWER"
     assert db_session.scalar(select(Attempt)).status.value == "NOT_SOLVED"
+
+
+def test_run_wraps_leetcode_style_code_in_driver(client, db_session, monkeypatch):
+    question = make_question(db_session)
+    question.code_signature = {
+        "method": "reverse",
+        "params": [{"name": "s", "type": "str"}],
+        "returns": "str",
+    }
+    db_session.commit()
+    token = register_login(client)
+    sources = []
+
+    def fake_execute_test_cases(*, language, source_code, cases):
+        sources.append(source_code)
+        return fake_judger(cases)
+
+    monkeypatch.setattr("dsa_mock_api.modules.submissions.service.execute_test_cases", fake_execute_test_cases)
+    headers = {"Authorization": f"Bearer {token}"}
+    solution = "class Solution:\n    def reverse(self, s: str) -> str:\n        return s[::-1]\n"
+    client.post("/api/v1/submissions/run", headers=headers, json={
+        "question_id": question.id, "language": "python", "source_code": solution,
+    })
+    client.post("/api/v1/submissions/run", headers=headers, json={
+        "question_id": question.id, "language": "python", "source_code": "print(input()[::-1])",
+    })
+
+    assert "driver (added by the judge)" in sources[0] and solution in sources[0]
+    assert sources[1] == "print(input()[::-1])"

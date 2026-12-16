@@ -64,6 +64,7 @@ def add_question(
     difficulty="EASY",
     blind=True,
     top=True,
+    neet=False,
     active=True,
 ):
     question = Question(
@@ -75,6 +76,7 @@ def add_question(
         problem_url=None,
         is_blind_75=blind,
         is_top_150=top,
+        is_neetcode_150=neet,
         is_active=active,
     )
     db_session.add(question)
@@ -92,7 +94,7 @@ def test_user_can_list_fixed_collections(client):
 
     assert response.status_code == 200
     assert {item["name"] for item in response.json()} == {
-        "ALL", "BLIND_75", "TOP_150"
+        "ALL", "BLIND_75", "TOP_150", "NEETCODE_150"
     }
 
 
@@ -249,3 +251,28 @@ def test_admin_can_read_collections(client, db_session):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 200
+
+
+def test_neetcode_150_collection_lists_only_its_questions(client, db_session):
+    topic = create_topic(db_session)
+    add_question(db_session, topic.id, title="Two Sum", leetcode_id=1, neet=True)
+    add_question(
+        db_session, topic.id, title="Car Fleet", leetcode_id=853,
+        blind=False, top=False, neet=True,
+    )
+    add_question(db_session, topic.id, title="Candy", leetcode_id=135, blind=False)
+
+    token = register_and_login(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    detail = client.get("/api/v1/collections/neetcode_150", headers=headers)
+    listing = client.get("/api/v1/collections/NEETCODE_150/questions", headers=headers)
+    questions = client.get(
+        "/api/v1/questions/", params={"collection": "NEETCODE_150"}, headers=headers
+    )
+
+    assert detail.status_code == 200
+    assert detail.json()["total_questions"] == 2
+    assert sorted(item["title"] for item in listing.json()["items"]) == [
+        "Car Fleet", "Two Sum"
+    ]
+    assert questions.status_code == 200

@@ -329,3 +329,20 @@ def test_legacy_attempt_endpoint_also_rejects_duplicate_session_link(
 
     assert first.status_code == 201, first.text
     assert second.status_code == 409
+
+
+def test_mock_detail_reports_each_questions_attempt_status(client, db_session):
+    token = register_and_login(client, "status-user@example.com")
+    session = create_mock(client, db_session, token, count=2, email_suffix="status")
+    first, second = sorted(session["session_questions"], key=lambda q: q["position"])
+    assert first["attempt_status"] is None and second["attempt_status"] is None
+
+    response = submit(client, token, session["id"], first["id"], status="SKIPPED")
+    assert response.status_code in (200, 201), response.text
+
+    detail = client.get(
+        f"/api/v1/mocks/{session['id']}",
+        headers={"Authorization": f"Bearer {token}"},
+    ).json()
+    statuses = {q["id"]: q["attempt_status"] for q in detail["session_questions"]}
+    assert statuses == {first["id"]: "SKIPPED", second["id"]: None}
