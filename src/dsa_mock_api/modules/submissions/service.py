@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -16,6 +17,12 @@ from dsa_mock_api.database.models import (
     QuestionTestCase,
     SessionQuestion,
     Submission,
+)
+from dsa_mock_api.modules.submissions.harness import (
+    answer_order_is_free,
+    canonical_expected_output,
+    uses_harness,
+    wrap_source,
 )
 from dsa_mock_api.modules.submissions.onlinecompiler import execute_test_cases
 from dsa_mock_api.modules.submissions.schemas import (
@@ -80,13 +87,32 @@ def _run_cases(
     data: CodeExecutionRequest,
     include_hidden: bool,
 ) -> CodeExecutionResponse:
-    _, cases = _get_question_and_cases(
+    question, cases = _get_question_and_cases(
         db, data.question_id, include_hidden=include_hidden
     )
+    source_code = data.source_code
+    judge_cases: list = cases
+    if uses_harness(data.language, source_code, question.code_signature):
+        # LeetCode-style `class Solution`: add the driver that reads the input
+        # and prints the method's result.
+        signature = dict(question.code_signature)
+        if answer_order_is_free(question.description):
+            # "Return the answer in any order": the driver prints the answer
+            # sorted, and the expected outputs are sorted the same way.
+            signature["unordered"] = True
+            judge_cases = [
+                SimpleNamespace(
+                    input_data=case.input_data,
+                    expected_output=canonical_expected_output(case.expected_output),
+                    is_hidden=case.is_hidden,
+                )
+                for case in cases
+            ]
+        source_code = wrap_source(data.language, source_code, signature)
     judged = execute_test_cases(
         language=data.language,
-        source_code=data.source_code,
-        cases=cases,
+        source_code=source_code,
+        cases=judge_cases,
     )
 
     results: list[TestCaseResult] = []

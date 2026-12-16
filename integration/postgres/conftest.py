@@ -21,7 +21,7 @@ from dsa_mock_api.database.models import (
 )
 
 
-EXPECTED_DATABASE = "dsa_mock_test"
+EXPECTED_DATABASE = "tech_arena_test"
 
 
 @pytest.fixture(scope="session")
