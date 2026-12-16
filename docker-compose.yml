@@ -1,28 +1,36 @@
+# Local PostgreSQL for Tech Arena: the only database the app uses.
+# Start: docker compose up -d db   (then the app connects to localhost:5433)
+# The password comes from POSTGRES_PASSWORD in .env (same as in DATABASE_URL).
+name: tech-arena
+
 services:
-
   db:
-    image: postgres:16-alpine
-
-    container_name: dsa-mock-db
-
+    image: postgres:19-alpine
+    container_name: tech-arena-db
     restart: unless-stopped
 
     environment:
-      POSTGRES_DB: dsa_mock
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tech_arena
+      POSTGRES_USER: tech_arena_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
+    # host port : container port. DATABASE_URL uses localhost:5433.
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5433}:5432"
 
+    # PostgreSQL 18+ images keep their data under /var/lib/postgresql.
     volumes:
-      - dsa_mock_postgres_data:/var/lib/postgresql/data
+      - tech_arena_postgres_data:/var/lib/postgresql
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d dsa_mock"]
+      test: ["CMD-SHELL", "pg_isready -U tech_arena_app -d tech_arena"]
       interval: 5s
       timeout: 5s
       retries: 5
 
 volumes:
-  dsa_mock_postgres_data:
+  # External: Docker Compose never deletes it, not even with `docker compose down -v`.
+  # First time on a new machine, create it once: docker volume create tech-arena_tech_arena_postgres_data
+  tech_arena_postgres_data:
+    external: true
+    name: tech-arena_tech_arena_postgres_data

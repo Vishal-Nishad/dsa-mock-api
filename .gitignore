@@ -32,3 +32,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Database backups (pg_dump files)
+backups/
