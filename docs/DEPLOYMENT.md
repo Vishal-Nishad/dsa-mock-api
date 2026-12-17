@@ -13,10 +13,10 @@ details given anywhere**, from question extraction to hosting.
 
 ```text
  Browser
-    │  https://<app>.pages.dev
+    │  https://app.techarena.workers.dev
     ▼
- Cloudflare Pages ─────────────── React (Vite) static build
-    │  /api/*  (Pages Function proxy, see §4)
+ Cloudflare Worker ────────────── React (Vite) static assets
+    │  /api/*  (Worker proxy, see §4)
     ▼
  Render free web service ──────── FastAPI (uvicorn)
     │                    │
@@ -27,7 +27,7 @@ details given anywhere**, from question extraction to hosting.
 
 | Piece | Service | Card needed? | Cost |
 |---|---|---|---|
-| Frontend | Cloudflare Pages | No | Free |
+| Frontend | Cloudflare Workers (static assets) | No | Free |
 | Backend | Render (free web service) | Officially no (see §3.2) | Free |
 | Database | **Neon** (free plan) | No | Free |
 | Question extraction | Groq API | No | Free tier |
@@ -56,7 +56,7 @@ inactivity and also needs a manual restore.)
 | **Groq** (`openai/gpt-oss-120b`) | 30 req/min, **1,000 req/day**, **8K tokens/min**, 200K tokens/day | One request per question, **only the first time it is opened**. The importer caps page text at 15,000 chars and asks for ≤3,000 output tokens to stay under 8K tokens/min. Opening many *new* questions within one minute can hit 429; wait a minute. |
 | **Jina Reader** | ~20 req/min without a key | Only used for LeetCode (once per question). A free key (`JINA_API_KEY`) raises the limit. |
 | **OnlineCompiler.io** | ~100,000 runs/month (sources disagree on concurrency) | One request per Run/Submit (all test cases in one request). Far more than personal use needs. |
-| **Cloudflare Pages** | Unlimited static requests; Pages Functions 100K req/day | Plenty. |
+| **Cloudflare Workers** | Static asset requests free and unlimited; 100K Worker requests/day (only `/api/*` runs the Worker) | Plenty. |
 
 **Worst case latency** for opening a *new LeetCode* question right after everything was
 idle: Render cold start (~30–60 s) + Neon wake (<1 s) + Jina render (~20 s) + Groq
@@ -91,7 +91,7 @@ and requires a card.
 
 ### 3.3 Cloudflare (frontend)
 
-Sign up at dash.cloudflare.com. Pages needs no card.
+Sign up at dash.cloudflare.com. Workers needs no card.
 
 ### 3.4 API keys
 
@@ -109,29 +109,34 @@ Login uses a short-lived access token plus a **refresh-token cookie** set with
 `SameSite=Lax` (`modules/auth/router.py`). Locally the frontend (`localhost:5173`) and
 API (`localhost:8000`) count as the **same site**, so it works.
 
-Deployed, the frontend is on `*.pages.dev` and the API on `*.onrender.com`. These are
+Deployed, the frontend is on `*.workers.dev` and the API on `*.onrender.com`. These are
 **different sites**, so the browser will not send a `Lax` cookie on the frontend's API
 calls. Refresh would fail and you would be logged out every 15 minutes.
 
-**Recommended fix: Cloudflare Pages Function proxy (free).** Add a function in the frontend
-project that forwards `/api/*` to Render. The browser then only talks to
-`https://<app>.pages.dev`, so it is same-site: the `Lax` cookie keeps working and CORS
-is no longer involved.
+**Fix: a Cloudflare Worker proxy (free).** The frontend Worker serves the React build and
+forwards `/api/*` to Render. The browser then only talks to
+`https://app.techarena.workers.dev`, so it is same-site: the `Lax` cookie keeps
+working and CORS is no longer involved.
 
 ```js
-// frontend: functions/api/[[path]].js
-export async function onRequest({ request, env }) {
-  const url = new URL(request.url);
-  const target = new URL(url.pathname + url.search, env.BACKEND_ORIGIN);
-  return fetch(new Request(target, request));
-}
+// frontend: worker/index.js (simplified)
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/")) {
+      const target = new URL(url.pathname + url.search, env.BACKEND_ORIGIN);
+      return fetch(new Request(target, request));
+    }
+    return env.ASSETS.fetch(request); // static files, index.html for app routes
+  },
+};
 ```
 
-Set `BACKEND_ORIGIN=https://<service>.onrender.com` in the Pages project's environment
-variables, and make the frontend call relative URLs (`/api/v1/...`).
+`BACKEND_ORIGIN` is set under `vars` in `wrangler.jsonc`, and the production build calls
+relative URLs (`/api/v1/...`).
 
 **Alternative (simpler, less reliable):** set the cookie to `SameSite=None; Secure` and
-add the Pages origin to CORS. Safari and any browser that blocks third-party cookies will
+add the frontend origin to CORS. Safari and any browser that blocks third-party cookies will
 still break refresh.
 
 ---
@@ -143,7 +148,7 @@ Done:
 | # | Change | Where | Why |
 |---|---|---|---|
 | 1 | CORS origins come from `CORS_ORIGINS` (comma-separated; defaults to the local dev servers) | `core/config.py`, `main.py` | Only needed if you skip the proxy in §4; harmless either way |
-| 2 | Pages Function proxy | frontend `functions/api/[[path]].js` | Keeps the refresh cookie same-site |
+| 2 | Worker proxy (Cloudflare Workers, as new Pages projects are no longer offered) | frontend `worker/index.js` + `wrangler.jsonc` | Keeps the refresh cookie same-site |
 | 3 | Production build calls relative `/api/v1` | frontend `.env.production` | Calls go through the proxy |
 
 Still to do on the hosts (not code):
@@ -230,23 +235,28 @@ JINA_API_KEY=
 
 Do **not** use `--reload` in production.
 
-### 6.4 Frontend (Cloudflare Pages)
+### 6.4 Frontend (Cloudflare Workers)
 
-Connect the frontend repo in Cloudflare → Workers & Pages → Create → Pages.
+The dashboard no longer offers new Pages projects, so the frontend is a Worker with static
+assets. `wrangler.jsonc` serves `dist/` with SPA fallback, and `worker/index.js` forwards
+`/api/*` to `BACKEND_ORIGIN` (set under `vars` in `wrangler.jsonc`).
+
+Workers & Pages → Create application → From Git repository → Continue with GitHub →
+`tech-arena-web`.
 
 | Setting | Value |
 |---|---|
-| Framework preset | Vite (React) |
+| Project name | `app` (must match `name` in `wrangler.jsonc`); account subdomain `techarena` → `app.techarena.workers.dev` |
 | Build command | `npm run build` |
-| Output directory | `dist` |
-| Env var `BACKEND_ORIGIN` | `https://<service>.onrender.com` (used by the proxy function; no trailing slash) |
+| Deploy command | `npx wrangler deploy` |
 
-No `VITE_API_BASE_URL` is needed here: `.env.production` sets it to `/api/v1`.
+Node version comes from `.node-version` (22). No `VITE_API_BASE_URL` is needed:
+`.env.production` sets `/api/v1`.
 
 ### 6.5 Smoke test after deploying
 
 1. `https://<service>.onrender.com/api/v1/health` returns OK (first call may take ~1 min).
-2. Register and log in through `https://<app>.pages.dev`.
+2. Register and log in through `https://app.techarena.workers.dev`.
 3. Wait 16 minutes (access token expires), click around: you should **stay logged in**.
    If you are logged out, the refresh cookie is not reaching the API (see §4).
 4. Open a never-opened LeetCode question: details and examples appear (~20–45 s the first
