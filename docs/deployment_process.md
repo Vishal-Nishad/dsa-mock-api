@@ -6,8 +6,8 @@ each step. Updated stage by stage.
 | Stage | Service | Status |
 |---|---|---|
 | 1. Database | Neon (serverless Postgres, Singapore) | **Done** — schema at head, 224 questions imported |
-| 2. Backend | Render (FastAPI) | Next |
-| 3. Frontend | Cloudflare Pages (+ `/api` proxy) | Pending |
+| 2. Backend | Render (FastAPI, Singapore) | **Done** — `https://tech-arena-n7om.onrender.com`, health and register verified |
+| 3. Frontend | Cloudflare Workers (static assets + `/api` proxy) | Next |
 
 Step-by-step commands live in [DEPLOYMENT.md](DEPLOYMENT.md). This document explains them.
 
@@ -17,7 +17,7 @@ Step-by-step commands live in [DEPLOYMENT.md](DEPLOYMENT.md). This document expl
 
 ```mermaid
 flowchart LR
-    B[Browser] -->|HTTPS| CF[Cloudflare Pages<br/>React static build]
+    B[Browser] -->|HTTPS| CF[Cloudflare Worker<br/>React static assets]
     CF -->|/api/* proxied| R[Render<br/>FastAPI + uvicorn]
     R -->|SQL over TLS<br/>pooled connection| N[(Neon Postgres<br/>ap-southeast-1)]
     R --> G[Groq / OnlineCompiler]
@@ -421,8 +421,79 @@ With `hostaddr` set, all migrations, seeds and 224 imports completed without a d
 
 ## 9. Backend on Render
 
-*To be written when this stage is done.*
+### 9.1 What Render runs
 
-## 10. Frontend on Cloudflare Pages
+```mermaid
+flowchart LR
+    GH[GitHub main] -->|push triggers deploy| BLD[Build<br/>pip install uv<br/>uv sync --frozen --no-dev]
+    BLD --> IMG[Immutable build artifact]
+    IMG --> RUN[Start<br/>uvicorn dsa_mock_api.main:app<br/>--host 0.0.0.0 --port $PORT]
+    RUN --> HC{Health check<br/>/api/v1/health}
+    HC -->|200| LIVE[Traffic switched to new version]
+    HC -->|fails| OLD[Old version keeps serving]
+```
+
+| Setting | Value | Why |
+|---|---|---|
+| Build | `pip install uv && uv sync --frozen --no-dev` | `--frozen` installs exactly the versions in `uv.lock`, so production matches what was tested (**reproducible builds**). `--no-dev` leaves out pytest and ruff: a smaller, safer image. |
+| Start | `uv run --no-sync uvicorn … --host 0.0.0.0 --port $PORT` | `0.0.0.0` listens on all interfaces; `127.0.0.1` would be unreachable from Render's router. `$PORT` is assigned by the platform. `--no-sync` stops installs at start time. No `--reload` (dev-only file watcher). |
+| Health check | `/api/v1/health` | Render routes traffic to a new deploy only after this returns 200. A broken build never replaces a working one (**zero-downtime deploy**). The endpoint doesn't touch the database, so checks don't keep Neon awake. |
+| Region | Singapore | Same region as Neon (§2). |
+| `DATABASE_URL` | **Pooled** Neon URL, no `hostaddr` | Many short app transactions (§3.4). The IPv6 workaround (§6) was only for the laptop's network. |
+
+### 9.2 Configuration and secrets
+
+- **The same code runs locally and on Render.** Only the environment variables differ
+  (12-factor config):
+  - `DATABASE_URL`
+  - `JWT_SECRET_KEY`: a new random value for production. Whoever holds it can create a
+    login token for any account, so it is never shared with local or development
+    environments.
+  - `REFRESH_TOKEN_COOKIE_SECURE=True`: the refresh cookie is sent only over HTTPS.
+  - `GROQ_API_KEY`, `ONLINECOMPILER_API_KEY`
+  - `PYTHON_VERSION`
+- Secrets live in Render's environment settings, never in git. Every other setting falls
+  back to the code defaults in `core/config.py`.
+
+### 9.3 Stateless service
+
+The API process keeps no user state in memory:
+- Identity is in the JWT and the refresh cookie.
+- Data is in Postgres.
+
+So the platform can stop, restart, or redeploy the process at any time without logging
+anyone out. The same property allows **horizontal scaling**: several identical instances
+behind a load balancer, with the database pooler (§3.2) absorbing the extra connections.
+
+### 9.4 Free-plan behaviour
+
+| Behaviour | Effect | Production equivalent |
+|---|---|---|
+| Sleeps after 15 min without traffic | First request after idle takes ~30–60 s (**cold start**) | Paid plans keep a minimum of one instance always running |
+| 512 MB RAM, shared CPU | Fine for a small group | Scale vertically (bigger instance) or horizontally (more instances) |
+| Random suffix in URL (`-n7om`) | Name was taken; hidden behind the Cloudflare proxy anyway | Custom domain |
+
+Worst case after everything is idle: Render wake (~30–60 s) + Neon wake (< 1 s).
+
+### 9.5 Release discipline
+
+- Auto-deploy is on: **every push to `main` is a production release.**
+- A release with a new migration follows this order:
+  1. Run `alembic upgrade head` on Neon (direct URL).
+  2. Push the code.
+
+  Migrations stay backward compatible, so the old code keeps working during the switch
+  (§5).
+- Rollback: Render can redeploy an earlier successful build from its dashboard. A
+  database change is rolled back separately (a new migration or a `downgrade`), which is
+  why backward-compatible migrations matter.
+
+### 9.6 Verification done
+
+1. `GET /api/v1/health` returned `{"status":"healthy"}`. The process is up and routable.
+2. `POST /api/v1/auth/register` succeeded. The full path works: Render, then the pooled
+   connection, then a Neon write.
+
+## 10. Frontend on Cloudflare Workers
 
 *To be written when this stage is done.*
