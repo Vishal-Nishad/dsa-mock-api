@@ -369,7 +369,7 @@ JWT_SECRET_KEY=replace-with-a-long-random-secret
 JWT_ALGORITHM=HS256
 
 ACCESS_TOKEN_EXPIRE_MINUTES=15
-REFRESH_TOKEN_EXPIRE_DAYS=7
+REFRESH_TOKEN_EXPIRE_HOURS=6
 
 # Needed for question import and Run/Submit (both have free tiers, no card)
 GROQ_API_KEY=
@@ -768,7 +768,7 @@ uv run alembic downgrade -1
 | `JWT_SECRET_KEY` | Secret used for signing JWTs | Generate a strong random value |
 | `JWT_ALGORITHM` | JWT signing algorithm | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access-token lifetime in minutes | `15` |
-| `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh-token lifetime in days | `7` |
+| `REFRESH_TOKEN_EXPIRE_HOURS` | Login length in hours from sign-in (refresh does not extend it) | `6` |
 | `REFRESH_TOKEN_COOKIE_SECURE` | Whether refresh cookie requires HTTPS | `False` for local development; `True` in production |
 | `GROQ_API_KEY` | Groq key for question extraction ([console.groq.com/keys](https://console.groq.com/keys)) | empty = import disabled |
 | `GROQ_MODEL` | Groq model used for extraction | `openai/gpt-oss-120b` |
