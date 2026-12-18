@@ -56,7 +56,7 @@ def login(
         secure=settings.REFRESH_TOKEN_COOKIE_SECURE,
         samesite="lax",
         path="/api/v1/auth",
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_HOURS * 60 * 60,
     )
 
     return tokens
@@ -87,7 +87,7 @@ def refresh(
         secure=settings.REFRESH_TOKEN_COOKIE_SECURE,
         samesite="lax",
         path="/api/v1/auth",
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_HOURS * 60 * 60,
     )
 
     return tokens

@@ -251,3 +251,35 @@ def test_refresh_token_reuse_revokes_token_family(client):
     )
 
     assert second_refresh.status_code == 401
+
+
+def test_session_ends_at_fixed_time_after_login(client, db_session):
+    from datetime import UTC, datetime, timedelta
+
+    from dsa_mock_api.core.config import settings
+    from dsa_mock_api.database.models import AuthRefreshToken
+    from dsa_mock_api.modules.auth.token_service import get_utc_datetime
+
+    register_user(client)
+    login_user(client)
+
+    first = db_session.scalars(select(AuthRefreshToken)).one()
+    login_expiry = get_utc_datetime(first.expires_at)
+    lifetime = login_expiry - datetime.now(UTC)
+    assert timedelta(hours=settings.REFRESH_TOKEN_EXPIRE_HOURS) - lifetime < timedelta(
+        minutes=1
+    )
+
+    # Refreshing issues a new token but keeps the login's end time.
+    for _ in range(2):
+        assert client.post("/api/v1/auth/refresh").status_code == 200
+    db_session.expire_all()
+    tokens = db_session.scalars(select(AuthRefreshToken)).all()
+    assert len(tokens) == 3
+    assert {get_utc_datetime(token.expires_at) for token in tokens} == {login_expiry}
+
+    # Once that time has passed, refresh fails and the user must sign in again.
+    current = next(token for token in tokens if token.revoked_at is None)
+    current.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    db_session.commit()
+    assert client.post("/api/v1/auth/refresh").status_code == 401
