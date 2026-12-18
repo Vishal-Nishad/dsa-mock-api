@@ -778,7 +778,7 @@ The application uses two different types of tokens.
 |---|---|---|
 | Format | JWT | Opaque random string |
 | Purpose | Access protected APIs | Obtain a new access token |
-| Lifetime | 15 minutes | Configured for 7 days |
+| Lifetime | 15 minutes | 6 hours from sign-in (rotation keeps the end time) |
 | Storage | Client-side application token handling | HttpOnly cookie |
 | Database storage | Not required for ordinary validation | SHA-256 hash stored |
 | Rotation | New token issued during refresh | Rotated on every successful refresh |
@@ -1562,7 +1562,7 @@ DATABASE_URL=postgresql+psycopg://tech_arena_app:<LOCAL_PASSWORD>@localhost:5433
 JWT_SECRET_KEY=<GENERATED_SECRET>
 JWT_ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=15
-REFRESH_TOKEN_EXPIRE_DAYS=7
+REFRESH_TOKEN_EXPIRE_HOURS=6
 
 REFRESH_TOKEN_COOKIE_SECURE=false
 ```
@@ -1758,7 +1758,7 @@ JWT_SECRET_KEY=<STRONG_UNIQUE_SECRET>
 JWT_ALGORITHM=HS256
 
 ACCESS_TOKEN_EXPIRE_MINUTES=15
-REFRESH_TOKEN_EXPIRE_DAYS=7
+REFRESH_TOKEN_EXPIRE_HOURS=6
 
 REFRESH_TOKEN_COOKIE_SECURE=true
 ```

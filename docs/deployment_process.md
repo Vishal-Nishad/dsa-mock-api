@@ -494,6 +494,34 @@ Worst case after everything is idle: Render wake (~30–60 s) + Neon wake (< 1 s
 2. `POST /api/v1/auth/register` succeeded. The full path works: Render, then the pooled
    connection, then a Neon write.
 
+### 9.7 Session lifetime: absolute vs sliding
+
+The login uses two tokens:
+- **Access token** (JWT, 15 min): sent with every API call.
+- **Refresh token** (httpOnly cookie, stored hashed in Postgres): gets a new access token.
+  Each refresh **rotates** it: the old token is revoked and a new one issued in the same
+  family. Reuse of an old token revokes the whole family, a theft signal.
+
+| Policy | Rule | Effect |
+|---|---|---|
+| Sliding (before) | Each refresh issued a token valid 7 more days | An active user was never logged out |
+| **Absolute (now)** | Rotated tokens keep the login's end time; `REFRESH_TOKEN_EXPIRE_HOURS=6` | Sign-in again 6 h after login, however active |
+
+```
+login ─────────── refresh ── refresh ── refresh ────────▶ 6 h: refresh → 401 → login page
+       expires_at = login + 6 h, copied to every rotated token
+```
+
+Notes:
+- **Worst case after the 6 hours:** an already-issued access token works for up to
+  15 more minutes. That is the usual trade-off of stateless JWTs: short access tokens
+  limit the window.
+- **No migration was needed.** On rotation the new end time is
+  `min(old end time, now + 6 h)`, so tokens issued under the old 7-day rule were cut to
+  at most 6 h at their next refresh.
+- **Common production pattern:** an idle timeout plus an absolute cap. Here only the
+  absolute cap is used.
+
 ## 10. Frontend on Cloudflare Workers
 
 *To be written when this stage is done.*

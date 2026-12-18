@@ -621,7 +621,7 @@ Access JWT claims include:
 - `iat`: issued-at time.
 - `exp`: expiry time.
 
-The configured access lifetime is 15 minutes by default. The refresh-token lifetime is 7 days by default.
+The configured access lifetime is 15 minutes by default. The refresh-token lifetime is 6 hours from sign-in by default (refreshing does not extend it).
 
 ### 9.2 Registration flow
 
@@ -1409,7 +1409,7 @@ Important settings in the reviewed code:
 | `JWT_SECRET_KEY` | Required secret |
 | `JWT_ALGORITHM` | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | 15 |
-| `REFRESH_TOKEN_EXPIRE_DAYS` | 7 |
+| `REFRESH_TOKEN_EXPIRE_HOURS` | 6 |
 | `REFRESH_TOKEN_COOKIE_SECURE` | `False` for local development; set `True` in HTTPS production |
 
 ### 18.1 Logical deployment view
