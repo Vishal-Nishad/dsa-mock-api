@@ -10,7 +10,9 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    # A login lasts this long, counted from sign-in: refreshing the access token does
+    # not extend it. After it ends the user has to sign in again.
+    REFRESH_TOKEN_EXPIRE_HOURS: int = 6
     REFRESH_TOKEN_COOKIE_SECURE: bool = False
     # Comma-separated browser origins allowed to call the API directly. When the
     # deployed frontend reaches the API through its /api proxy, this is not used.
