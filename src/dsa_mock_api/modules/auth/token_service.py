@@ -23,6 +23,7 @@ def create_refresh_token_record(
     db: Session,
     user_id: int,
     family_id: str | None = None,
+    expires_at: datetime | None = None,
 ) -> tuple[str, AuthRefreshToken]:
 
     raw_token = secrets.token_urlsafe(48)
@@ -31,8 +32,9 @@ def create_refresh_token_record(
         user_id=user_id,
         token_hash=hash_refresh_token(raw_token),
         family_id=family_id or str(uuid.uuid4()),
-        expires_at=datetime.now(timezone.utc)
-        + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+        expires_at=expires_at
+        or datetime.now(timezone.utc)
+        + timedelta(hours=settings.REFRESH_TOKEN_EXPIRE_HOURS),
     )
 
     db.add(record)
@@ -96,10 +98,17 @@ def rotate_refresh_token(
     # Revoke the old token before issuing its replacement.
     record.revoked_at = now
 
+    # The replacement keeps the login's end time, so the session lasts
+    # REFRESH_TOKEN_EXPIRE_HOURS from sign-in however often it is refreshed.
+    # (min() also shortens tokens issued under a longer earlier setting.)
     new_raw_token, new_record = create_refresh_token_record(
         db,
         user_id=user.id,
         family_id=record.family_id,
+        expires_at=min(
+            expires_at,
+            now + timedelta(hours=settings.REFRESH_TOKEN_EXPIRE_HOURS),
+        ),
     )
 
     record.replaced_by_id = new_record.id
