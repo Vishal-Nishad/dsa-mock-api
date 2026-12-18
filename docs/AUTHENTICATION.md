@@ -1,8 +1,8 @@
 # Authentication and Authorization
 
-## DSA Mock Interview Platform
+## Tech Arena
 
-This document explains the authentication and authorization architecture of the DSA Mock Interview Platform.
+This document explains the authentication and authorization architecture of the Tech Arena.
 
 It covers:
 
@@ -43,7 +43,7 @@ It verifies the identity of a user.
 
 For example:
 
-A user enters their email address and password to log in to the DSA Mock Interview Platform.
+A user enters their email address and password to log in to the Tech Arena.
 
 The backend:
 
@@ -2567,7 +2567,7 @@ These features should be implemented based on actual application requirements ra
 
 # 28. Final Summary
 
-The DSA Mock Interview Platform uses a token-based authentication system with Role-Based Access Control.
+The Tech Arena uses a token-based authentication system with Role-Based Access Control.
 
 The authentication system verifies user identity through email and password.
 

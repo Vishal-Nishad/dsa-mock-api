@@ -361,7 +361,7 @@ Open `.env` and configure at least the database URL and JWT secret.
 For the Docker Compose database in this repository, use:
 
 ```dotenv
-APP_NAME=DSA Mock API
+APP_NAME=Tech Arena API
 DATABASE_URL=postgresql+psycopg://tech_arena_app:change-me@localhost:5433/tech_arena
 POSTGRES_PASSWORD=change-me   # same password as in DATABASE_URL; docker-compose.yml reads it
 
@@ -763,7 +763,7 @@ uv run alembic downgrade -1
 
 | Variable | Purpose | Example / default |
 |---|---|---|
-| `APP_NAME` | Application name | `DSA Mock API` |
+| `APP_NAME` | Application name | `Tech Arena API` |
 | `DATABASE_URL` | SQLAlchemy database connection URL | `postgresql+psycopg://user:password@localhost:5432/tech_arena` |
 | `JWT_SECRET_KEY` | Secret used for signing JWTs | Generate a strong random value |
 | `JWT_ALGORITHM` | JWT signing algorithm | `HS256` |

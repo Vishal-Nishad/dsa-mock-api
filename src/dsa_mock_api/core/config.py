@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    APP_NAME: str = "DSA Mock API"
+    APP_NAME: str = "Tech Arena API"
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/dsa_mock"
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"

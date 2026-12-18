@@ -1,4 +1,4 @@
-# DSA Mock Interview Platform — Architecture & Design
+# Tech Arena — Architecture & Design
 
 > **Purpose:** An interview-oriented technical design document for explaining the system's High-Level Design (HLD), Low-Level Design (LLD), data model, workflows, integrations, security model, consistency guarantees, trade-offs, and evolution strategy.
 >
@@ -76,7 +76,7 @@ flowchart LR
     U[End User]
     A[Administrator]
     FE[Web Client / API Consumer]
-    API[DSA Mock API<br/>FastAPI]
+    API[Tech Arena API<br/>FastAPI]
     DB[(PostgreSQL)]
     EXT[External Problem Pages<br/>problem_url links]
 
@@ -1404,7 +1404,7 @@ Important settings in the reviewed code:
 
 | Setting | Default / role |
 |---|---|
-| `APP_NAME` | `DSA Mock API` |
+| `APP_NAME` | `Tech Arena API` |
 | `DATABASE_URL` | PostgreSQL connection URL |
 | `JWT_SECRET_KEY` | Required secret |
 | `JWT_ALGORITHM` | `HS256` |
@@ -1780,7 +1780,7 @@ This is an evolution diagram only. Redis, the broker, worker fleet, judge servic
 
 ## 30. Two-minute project explanation
 
-> I built a DSA Mock Interview Platform as a FastAPI modular monolith backed by PostgreSQL. The platform allows users to browse curated coding-question collections, filter questions by topic and difficulty, record attempts, generate mock interviews, submit outcomes, and track progress.
+> I built a Tech Arena as a FastAPI modular monolith backed by PostgreSQL. The platform allows users to browse curated coding-question collections, filter questions by topic and difficulty, record attempts, generate mock interviews, submit outcomes, and track progress.
 >
 > I organized the backend by feature. Each feature has routers for HTTP contracts, Pydantic schemas for validation and serialization, services for business rules, and repositories for SQLAlchemy queries. Shared infrastructure handles database sessions, configuration, authentication, and authorization.
 >

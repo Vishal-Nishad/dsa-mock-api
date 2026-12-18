@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "DSA Mock API",
-    "description": "Personal DSA Mock Interview Platform",
+    "title": "Tech Arena API",
+    "description": "Revise, practise and stay updated: DSA practice, mock contests and AI coaching",
     "version": "1.0.0"
   },
   "paths": {
